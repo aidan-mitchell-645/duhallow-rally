@@ -4,11 +4,14 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 ## Download for Windows
 
-**[Download DuhallowMultiplaRally-win64.zip](https://github.com/aidan-mitchell-645/duhallow-rally/releases/latest/download/DuhallowMultiplaRally-win64.zip)** (127 MB, 64-bit Windows)
+**[Download DuhallowMultiplaRally-Setup.exe](https://github.com/aidan-mitchell-645/duhallow-rally/raw/main/DuhallowMultiplaRally-Setup.exe)** (90 MB, 64-bit Windows)
 
-1. Right-click the zip and choose **Extract All**. The game won't run from inside the zip.
-2. Open the folder and run **Duhallow Multipla Rally.exe**.
-3. The app isn't signed, so Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
+1. Run the file. It installs just for you, needs no admin rights, and adds the game to the Start menu.
+2. The app isn't signed, so Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
+
+This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
+
+SHA-256: `a172301d3556c7253c2c00be67585388417c041973dc7e93afa095d393ac8f0a`
 
 The Windows version is single-player.
 
