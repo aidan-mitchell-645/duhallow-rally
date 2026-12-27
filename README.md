@@ -11,9 +11,13 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `a172301d3556c7253c2c00be67585388417c041973dc7e93afa095d393ac8f0a`
+SHA-256: `f6db26b3627d259c507ba65f9c239eb40c5081ba187b195bdbbceac0072328db`
 
-The Windows version is single-player.
+Play solo, or split screen with two to four players on one PC. The Windows version has no online play.
+
+## Split screen
+
+Connect the controllers and press any button on each. In the menu press **A** (Cross on PlayStation) to open the split screen card, then **A** on each controller to join, and **Start** to go. One player can use the keyboard.
 
 ## Controls
 
@@ -28,7 +32,7 @@ The Windows version is single-player.
 | Q / E | Change gear (manual) |
 | Esc | Pause |
 
-Gamepads are supported.
+On a controller: triggers for go and brake, left stick to steer, A handbrake, B back on the road, X horn, Y camera, bumpers for gears, Start to pause.
 
 ## Credits
 
