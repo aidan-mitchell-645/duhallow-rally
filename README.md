@@ -4,16 +4,20 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 ## Download for Windows
 
-**[Download DuhallowMultiplaRally-Setup.exe](https://github.com/aidan-mitchell-645/duhallow-rally/raw/main/DuhallowMultiplaRally-Setup.exe)** (90 MB, 64-bit Windows)
+**[Download DuhallowMultiplaRally-Setup.exe](https://github.com/aidan-mitchell-645/duhallow-rally/raw/main/DuhallowMultiplaRally-Setup.exe)** (91 MB, 64-bit Windows)
 
 1. Run the file. It installs just for you, needs no admin rights, and adds the game to the Start menu.
 2. The app isn't signed, so Windows may warn about an unknown publisher. Choose **More info**, then **Run anyway**.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `f6db26b3627d259c507ba65f9c239eb40c5081ba187b195bdbbceac0072328db`
+SHA-256: `38b0de7d540dea3d37015d8401008f568999f13f61c11de5addc1d9ad509b0fb`
 
 Play solo, or split screen with two to four players on one PC. The Windows version has no online play.
+
+## The towns
+
+About 140 real shops, pubs, filling stations, Garda stations and halls stand where OpenStreetMap has them, in Kanturk, Newmarket, Millstreet, Boherbue, Ballydesmond, Rathmore and the villages. House colours and shopfront designs are guesses, and some businesses may have changed since they were mapped.
 
 ## Split screen
 
@@ -36,4 +40,4 @@ On a controller: triggers for go and brake, left stick to steer, A handbrake, B 
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Elevation: Copernicus GLO-30, © DLR/Airbus, provided under Copernicus by the EU and ESA. A fan project, not connected with Fiat.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Extra building footprints: Microsoft Global ML Building Footprints, ODbL. Elevation: Copernicus GLO-30, © DLR/Airbus, provided under Copernicus by the EU and ESA. A fan project, not connected with Fiat or with any shop or business shown.
