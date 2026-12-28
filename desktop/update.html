@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Duhallow Multipla Rally</title>
+<style>@font-face{font-family:Overpass;font-weight:700;src:url(fonts/overpass-latin-700-normal.woff2)}@font-face{font-family:Overpass;font-weight:900;src:url(fonts/overpass-latin-900-normal.woff2)}
+body{margin:0;height:100vh;display:grid;place-content:center;gap:16px;background:#00573f;color:#fbfbf7;font:700 18px/1.4 Overpass,Arial,sans-serif;text-align:center}h1{margin:0;font-weight:900;font-size:clamp(28px,4vw,46px)}p{margin:0}
+#bar{height:14px;border:2px solid #fbfbf7;border-radius:8px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#ffc726}
+a{justify-self:center;color:#fbfbf7;border:2px solid;border-radius:8px;padding:10px 24px;text-decoration:none}a:focus-visible{outline:4px solid #ffc726;outline-offset:3px}</style>
+<h1>Duhallow Multipla Rally</h1><p id="t">Getting the latest version</p><div id="bar" role="progressbar" aria-label="Download"><i></i></div><a id="skip" href="index.html" autofocus>Play now, update next time</a>
+<script>
+const bar = document.querySelector('#bar i'), t = document.getElementById('t'), skip = document.getElementById('skip'); skip.focus();
+window.progress = (f, v, mb) => { bar.style.width = f * 100 + '%'; t.textContent = `Getting version ${v}: ${Math.round(f * mb)} of ${Math.round(mb)} MB`; };
+window.installing = () => { bar.style.width = '100%'; t.textContent = 'Installing. The game will open again by itself.'; skip.hidden = true; skip.style.display = 'none'; };
+let was = true; (function pad() { const on = [...navigator.getGamepads()].some(g => g && g.buttons[0]?.pressed); if (on && !was && !skip.hidden) skip.click(); was = on; requestAnimationFrame(pad); })();
+</script></html>

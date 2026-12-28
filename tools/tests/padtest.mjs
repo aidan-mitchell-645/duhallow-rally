@@ -1,0 +1,34 @@
+import { S, chromium } from './lib.mjs'; const part=process.argv[2], url=process.argv[3]||'http://127.0.0.1:8080/#test';
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1280,height:720}});let errs=0;const L=(...a)=>console.log(part,...a);
+p.on('pageerror',e=>{errs++;L('PAGEERR',e.message,e.stack.slice(0,300))});p.on('console',m=>m.type()==='error'&&L('ERR',m.text().slice(0,300)));
+await p.addInitScript(part=>{if(!localStorage.getItem('dmr-opt'))localStorage.setItem('dmr-opt',JSON.stringify({gfx:'low',route:'banteer-kanturk'}));window.pad=[];window.mk=(i,id='Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e)')=>{pad[i]={index:i,connected:true,id,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))}};navigator.getGamepads=()=>[0,1,2,3].map(i=>pad[i]||null);
+ const fr=n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r();f()});window.fr=fr;window.hit=async(i,k)=>{pad[i].buttons[k]={value:1,pressed:true};await fr(2);pad[i].buttons[k]={value:0,pressed:false};await fr(2)};window.stick=async(i,x,y)=>{pad[i].axes=[x,y,0,0];await fr(2);pad[i].axes=[0,0,0,0];await fr(2)}},part);
+await p.goto(url);const ready=()=>p.waitForFunction(()=>!document.getElementById('menu').hidden&&document.getElementById('load').hidden,null,{timeout:80000});await ready();
+const hit=(k,i=0)=>p.evaluate(([i,k])=>hit(i,k),[i,k]),at=()=>p.evaluate(()=>{const a=document.activeElement;return a.id||a.textContent||a.title||a.tagName}),mode=m=>p.waitForFunction(m=>__dmr.mode===m,m,{timeout:60000}),shot=n=>p.screenshot({path:`${S}pt_${n}.png`});
+const [A,B,X,Y,LB,RB,,,VIEW,START,,,UP,DOWN,LEFT,RIGHT]=Array.from({length:16},(_,i)=>i);
+if(part==='menu'){
+ await p.evaluate(()=>{mk(0,'Some wheel');mk(1)});await p.evaluate(()=>fr(3));await hit(A,1);L('first press ->',await at(),'pad',await p.evaluate(()=>__dmr.pad.join()));
+ const walk=[];for(const k of [UP,UP,UP,LEFT,LEFT,LEFT,LEFT,DOWN,DOWN]){await hit(k,1);walk.push(await at())}L('walk',walk.join(' > '));L('route now',await p.evaluate(()=>__dmr.opt.route));await shot('menu');
+ await hit(RB,1);L('after RB',await p.evaluate(()=>__dmr.opt.route));await p.evaluate(()=>stick(1,1,0));L('stick right',await at());
+ // every control must be reachable
+ L('reach',await p.evaluate(async()=>{const seen=new Set(),q=[];const all=[...document.querySelectorAll('#menu button')].filter(e=>e.getClientRects().length&&!e.closest('#credit'));const {move}=await import(new URL('js/padnav.js',location.href));const root=document.getElementById('menu');const add=e=>{if(e&&!seen.has(e)){seen.add(e);q.push(e)}};document.getElementById('go').focus();add(document.activeElement);while(q.length){const e=q.shift();for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){e.focus();move(root,d);add(document.activeElement)}}return `${seen.size} of ${all.length}; missed: `+all.filter(e=>!seen.has(e)).map(e=>e.textContent||e.title).join()}));
+ await p.evaluate(()=>document.querySelector('#weathers button:nth-child(4)').focus());const w=await at();await hit(A,1);L('chose weather',w,await p.evaluate(()=>__dmr.opt.weather),'focus kept',await at());
+ await hit(START,1);await mode('drive');L('racing',await p.evaluate(()=>__dmr.route?.id||__dmr.opt.route));
+ L('drives with pad 2:',await p.evaluate(async()=>{const d=__dmr;for(let i=0;i<490;i++)d.sim({throttle:0,brake:0,steer:0});const x=d.car.x,z=d.car.z;pad[1].buttons[7]={value:1,pressed:true};for(let i=0;i<360;i++){d.readPads();d.sim(d.inputs())}pad[1].buttons[7]={value:0,pressed:false};return Math.hypot(d.car.x-x,d.car.z-z).toFixed(0)+' m'}));
+ await hit(START,1);await mode('pause');await p.waitForTimeout(800);await hit(DOWN,1);await hit(DOWN,1);L('pause focus',await at());await shot('pause');await hit(B,1);L('B ->',await p.evaluate(()=>__dmr.mode));await hit(START,1);await p.waitForTimeout(800);await hit(DOWN,1);await hit(DOWN,1);await hit(A,1);await ready();L('back in menu, focus',await at());
+}
+if(part==='map'){
+ await p.evaluate(()=>{mk(0,'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c)')});await p.evaluate(()=>fr(3));await hit(X);L('PS text:',await p.innerText('#pkeys'));
+ for(let i=0;i<9;i++)await hit(LB);while(await p.evaluate(()=>__dmr.opt.route)!=='free')await hit(LB);await hit(START);await mode('drive');L('msg',(await p.innerText('#msg')).replace(/\n/g,' '));
+ const c0=await p.evaluate(()=>[__dmr.car.x,__dmr.car.z]);await hit(VIEW);L('map open',await p.isVisible('#big'),await p.innerText('#bigtip'));await p.evaluate(async()=>{pad[0].axes=[-.9,-.5,0,0];await fr(8);pad[0].axes=[0,0,0,0];await fr(2)});await shot('map');await hit(A);await p.waitForTimeout(300);await mode('drive');const c1=await p.evaluate(()=>[__dmr.car.x,__dmr.car.z]);L('jumped km',(Math.hypot(c1[0]-c0[0],c1[1]-c0[1])/1000).toFixed(1),'map open',await p.isVisible('#big'));
+ await hit(VIEW);await hit(B);L('B closes map',!(await p.isVisible('#big')));
+}
+if(part==='split'){
+ await p.evaluate(()=>{mk(0);mk(1)});await p.evaluate(()=>fr(3));await hit(A);L('A with two pads stays in menu',await p.isHidden('#split'),await at());await hit(LEFT);await hit(LEFT);L('on',await at());await hit(A);L('seats',(await p.innerText('#sps')).replace(/\n+/g,' | '));await hit(A,1);const v=()=>p.evaluate(()=>['sroute','swx','sriv'].map(i=>document.getElementById(i).value).join());const v0=await v();await hit(Y);await hit(X);await hit(RB,1);L(v0,'->',await v());await hit(VIEW);L('with keyboard',(await p.innerText('#sps')).replace(/\n+/g,' | '));await hit(VIEW);await shot('split');await hit(START);await mode('drive');L('players',await p.evaluate(()=>__dmr.players.length));
+}
+if(part==='net'){
+ await p.evaluate(()=>mk(0));await p.evaluate(()=>fr(3));await hit(A);await hit(LEFT);L('on',await at());await hit(A);L('net open',await p.isVisible('#net'),'focus',await at());await hit(A);L('keys',await p.isVisible('#osk'));
+ const press=async t=>{for(const c of t){await p.evaluate(c=>[...document.querySelectorAll('#oskk button')].find(b=>b.textContent===c).focus(),c);await hit(A)}};await press('PADDYX');await hit(X);await hit(RIGHT);await shot('osk');await hit(START);L('name',await p.inputValue('#nick'),'focus',await at());await hit(DOWN);L('down',await at());await hit(A);await p.waitForFunction(()=>!document.getElementById('lobby').hidden,null,{timeout:15000});await p.evaluate(()=>fr(4));L('lobby focus',await at());
+ await hit(RB);const u=await at();const r0=await p.inputValue('#'+u);await hit(A);L('lobby select',u,r0,'->',await p.inputValue('#'+u),'focus',await at());await shot('lobby');await hit(B);L('B ->',await at());await hit(A);await p.evaluate(()=>fr(4));L('left; focus',await at());await hit(B);L('B closes online',await p.isHidden('#net'));await p.evaluate(()=>fr(3));L('focus',await at());
+}
+L('errors',errs);await b.close();

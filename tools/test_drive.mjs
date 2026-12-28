@@ -1,0 +1,7 @@
+// Drives the player's own physics along race routes and reports problems. node tools/test_drive.mjs [spec] [ids...]
+import * as C from '../game/js/core.js'; import { Car } from '../game/js/physics.js'; import { Route, Rival, autopilot } from '../game/js/race.js'; import { SPECS } from '../game/js/physics.js';
+const [, , spec = 'race', ...ids] = process.argv;
+for (const r of C.W.routes) { if (ids.length && !ids.includes(r.id)) continue; const R = new Route(r), c = new Car(spec), s = 20, a = R.at(s), S = SPECS[spec], prof = R.profile(.62 * S.mu, 40, 3, 4.5); c.reset(a.x, a.z, a.yaw); let p = s, t = 0, off = 0, hits = 0, vm = 0, air = 0, bad = 0, rolls = 0;
+  while (p < R.end && t < R.len / 5) { c.step(1 / 120, autopilot(c, R, p, prof)); const q = R.project(c.x, c.z, p); p = q.s; off = Math.max(off, q.off); if (c.hit > 1.5) { hits++; } c.hit = 0; vm = Math.max(vm, c.speed); if (c.air) air += 1 / 120; if (!isFinite(c.x + c.y + c.yaw)) { bad = 1; break; } rolls = Math.max(rolls, Math.abs(c.roll)); t += 1 / 120; }
+  const v = new Rival(R, 0, 'x', 'medium', S, 0); v.place(20); let tr = 0; while (v.s < R.end && tr < 6000) { v.step(1 / 30, [], 0); tr += 1 / 30; }
+  console.log(`${r.id.padEnd(18)} ${p >= R.end ? 'finished' : 'STUCK at ' + (p | 0) + ' ' + (c.x | 0) + ',' + (c.z | 0)} ${(t / 60).toFixed(1)} min (rival ${(tr / 60).toFixed(1)}), avg ${(p / t * 3.6) | 0} max ${(vm * 3.6) | 0} km/h, furthest off line ${off.toFixed(1)} m, wall hits ${hits}, airborne ${air.toFixed(1)} s, notes ${R.notes.length}${bad ? ' NaN!' : ''}`); }

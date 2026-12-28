@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dmr-server" content="">
+<title>Duhallow Multipla Rally</title>
+<meta name="claude:search" content="A 3D driving and racing game for PC set on the real roads of Duhallow, County Cork, Ireland. Race a Fiat Multipla against five others between Kanturk, Newmarket, Millstreet and Banteer, or roam freely, alone, online with up to seven friends, or split screen with two to four players on controllers. Arcade rally racer, open world, multiplayer, countryside, boreens; keyboard, gamepad or phone touch controls.">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="load"><h1>Duhallow Multipla Rally</h1><div class="bar"><i id="loadbar"></i></div><p id="loadmsg">Loading the barony</p></div>
+<main id="menu" hidden>
+  <section id="pick"><h1>Duhallow Multipla Rally</h1>
+    <div id="routes" role="listbox" aria-label="Choose a race"></div>
+    <canvas id="routemap" width="900" height="440" aria-label="Map of the chosen route"></canvas><div id="facts"></div>
+  </section>
+  <section id="garage">
+    <fieldset><legend>Multipla</legend><div id="specs" class="opts"></div></fieldset>
+    <fieldset><legend>Gears</legend><div id="boxes" class="opts"></div></fieldset>
+    <fieldset><legend>Paint</legend><div id="paints" class="opts sw"></div></fieldset>
+    <fieldset><legend>Weather</legend><div id="weathers" class="opts"></div></fieldset>
+    <fieldset><legend>Rivals</legend><div id="levels" class="opts"></div></fieldset>
+    <fieldset><legend>Graphics</legend><div id="gfx" class="opts"></div></fieldset>
+    <div id="goes"><button id="splitgo">Split screen</button><button id="online">Play online</button><button id="go">Start race</button><button id="bye" hidden>Quit</button></div>
+  </section>
+  <p id="keys"><b>W A S D</b> or arrows drive, <b>Space</b> handbrake, <b>R</b> back on the road, <b>C</b> camera, <b>M</b> map, <b>H</b> horn, <b>Q / E</b> manual gears, <b>Esc</b> pause. Controllers work too, and two to four players can share the screen.</p>
+  <p id="pkeys"></p>
+  <p id="tkeys">Slide your left thumb to steer. Pedals are on the right. Best with the phone on its side.</p>
+  <p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), with extra building footprints from Microsoft (ODbL). Elevation: Copernicus GLO-30, © DLR/Airbus, provided under Copernicus by the EU and ESA. A fan project, not connected with Fiat or with any shop or business shown. <claude-share hidden><button class="lnk">Share this game</button></claude-share> <claude-comment hidden><button class="lnk">Comment</button></claude-comment></p>
+</main>
+<div id="hud" hidden>
+  <div id="road"><b id="roadname"></b><span id="place"></span></div>
+  <div id="note"><svg viewBox="0 0 100 100" aria-hidden="true"><path id="arrow" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg><b id="notetxt"></b></div>
+  <div id="race"><div><b id="pos"></b></div><div id="time"></div><div id="left"></div></div>
+  <canvas id="mini" width="440" height="440"></canvas>
+  <div id="clock"><b id="kmh">0</b><span>km/h</span><em id="gear">1</em><i><u id="rpm"></u></i></div>
+  <div id="msg" role="status"></div>
+</div>
+<canvas id="quad" hidden aria-label="Where everyone is"></canvas>
+<div id="touch" hidden>
+  <div id="steer"><i><u id="knob"></u></i></div>
+  <div id="pedals"><button data-t="hand" id="tHand">Hand&shy;brake</button><button data-t="brake" id="tBrake">Brake</button><button data-t="gas" id="tGas">Go</button></div>
+  <div id="tshift"><button data-k="KeyQ">&minus;</button><button data-k="KeyE">+</button></div>
+  <div id="tbar"><button data-h="KeyR">Reset</button><button data-h="KeyC">View</button><button data-h="KeyM">Map</button><button data-h="KeyH">Horn</button><button data-h="Escape">Pause</button></div>
+</div>
+<div id="big" hidden><canvas id="bigmap"></canvas><i id="bigcur" hidden></i><button id="bigx">Close map</button><p id="bigtip"></p></div>
+<div id="pause" hidden><div class="card"><h2 id="pt">Paused</h2><div id="res"></div><button id="resume">Keep driving</button><button id="again">Restart</button><button id="quit">Back to menu</button></div></div>
+<div id="split" hidden><div class="card"><h2>Split screen</h2>
+  <p>Two to four players. Press <b>A</b> on each controller to join (Cross on PlayStation). If one isn't noticed, press any button on it first.</p>
+  <ul id="sps"></ul><button id="skey" type="button">Add a keyboard player</button>
+  <div id="sset"><label>Race<select id="sroute"></select></label><label>Weather<select id="swx"></select></label><label>Rivals<select id="sriv"></select></label></div>
+  <p class="tip" id="stip"></p>
+  <button id="sgo" type="button">Start</button><button id="sx" type="button">Back</button></div></div>
+<div id="net" hidden><div class="card">
+  <div id="netjoin"><h2>Play online</h2>
+    <label>Your name<input id="nick" maxlength="16" autocomplete="off" spellcheck="false"></label>
+    <button id="mk">Make a new race</button>
+    <form id="jf"><label>Or join with a code<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 letters"></label><button>Join</button></form>
+    <claude-share hidden><button type="button">Invite people to the game</button></claude-share>
+    <button id="netx">Back</button></div>
+  <div id="lobby" hidden><h2>Race code <b id="lcode"></b></h2><p id="lhint"></p><button id="lcopy" type="button">Copy the invite link</button>
+    <ul id="lps"></ul>
+    <div id="lset"><label>Race<select id="lroute"></select></label><label>Weather<select id="lwx"></select></label></div>
+    <button id="lgo">Start for everyone</button><button id="lleave">Leave</button></div>
+  <p id="netmsg" role="status"></p></div></div>
+<div id="osk" hidden><div class="card"><h2 id="oskh"></h2><output id="osktxt"></output><div id="oskk"></div><p id="osktip"></p></div></div>
+<script type="module" src="js/main.js"></script></body></html>

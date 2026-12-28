@@ -1,0 +1,3 @@
+// cam.mjs name:x,z,h,tx,tz,th,fov ...
+import {open,S} from './lib.mjs';const {b,p}=await open({gfx:'high'});await p.evaluate(()=>__dmr.start(true));
+for(const a of process.argv.slice(2)){const [n,v]=a.split(':');await p.evaluate(async v=>{const d=__dmr,[x,z,h,tx,tz,th,f]=v;for(let i=0;i<500&&(d.scenery.update(tx,tz,60)||d.scenery.farMissing);i++);document.getElementById('hud').hidden=true;d.car.reset(tx+70,tz+60,0);d.visuals(.1);d.cam.position.set(x,d.C.ground(x,z).h+h,z);d.cam.lookAt(tx,d.C.ground(tx,tz).h+th,tz);d.cam.fov=f;d.cam.updateProjectionMatrix();d.renderer.render(d.scene,d.cam)},v.split(',').map(Number));await p.screenshot({path:`${S}y_${n}.png`})}await b.close();

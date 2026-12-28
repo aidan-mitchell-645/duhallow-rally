@@ -1,0 +1,27 @@
+import { S, chromium } from './lib.mjs'; const mock=process.argv[2]==='mock';
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const cx=await b.newContext({viewport:{width:640,height:400}});
+if(mock) await cx.addInitScript(()=>{ // stand-in for the claude.ai room: same calls, carried by BroadcastChannel
+ const join=async name=>{const me=Math.random().toString(36).slice(2),bc=new BroadcastChannel(name),m=new Map([[me,{}]]);let cb=()=>{};const ch=()=>cb({peers:r.peers()});
+ bc.onmessage=e=>{const d=e.data;if(d.hi)bc.postMessage({id:me,p:m.get(me)});else if(d.bye)m.delete(d.id);else m.set(d.id,d.p);ch()};setTimeout(()=>bc.postMessage({hi:1}),50);
+ const r={peers:()=>[...m].map(([id,p])=>({peer:id,sameTab:id===me,isMe:true,kind:'viewer',presence:p})),presence:async p=>{const o={...m.get(me),...p};for(const k in o)if(o[k]===null)delete o[k];if(JSON.stringify(o).length>4096)throw Error('big');m.set(me,o);bc.postMessage({id:me,p:o})},onPeers:f=>{cb=f;queueMicrotask(ch);return()=>{}},leave:async()=>bc.postMessage({bye:1,id:me})};return r};
+ window.claude={use:async n=>n==='room'?{join}:null}});
+const mk=async(n)=>{const p=await cx.newPage();p.on('pageerror',e=>console.log(n,'PAGEERR',e.message,e.stack.slice(0,300)));p.on('console',m=>m.type()==='error'&&console.log(n,m.text().slice(0,300)));await p.addInitScript(()=>localStorage.setItem('dmr-opt',JSON.stringify({gfx:'phone',route:'banteer-kanturk'})));await p.goto('http://127.0.0.1:8091/#test');await p.waitForFunction(()=>window.__dmr?.mode==='menu',null,{timeout:60000});await p.evaluate(()=>{__dmr.hook.manual=true});return p};
+const [A,B]=await Promise.all([mk('A'),mk('B')]);
+await B.click('#online');await B.fill('#nick','<b>Bríd</b>');await B.fill('#code','ZZZZZ');await B.click('#jf button');await B.waitForFunction(()=>/No race/.test(document.getElementById('netmsg').textContent),null,{timeout:9000});console.log('wrong code ->',await B.textContent('#netmsg'));
+await A.click('#online');await A.fill('#nick','Aidan');await A.click('#mk');await A.waitForSelector('#lobby:not([hidden])');const code=await A.textContent('#lcode');
+await B.fill('#code',code.toLowerCase());await B.click('#jf button');await B.waitForSelector('#lobby:not([hidden])',{timeout:9000});await A.waitForFunction(()=>document.querySelectorAll('#lps li').length===2);console.log('lobby',code,'|',await A.innerText('#lps').then(t=>t.replace(/\n/g,' ')),'| guest sees:',await B.textContent('#netmsg'),'| guest can start:',await B.isVisible('#lgo'));
+await A.screenshot({path:S+'lobby.png'});await A.click('#lgo');
+const drive=(p,mu,k)=>p.evaluate(([mu,k])=>new Promise(res=>{const d=__dmr;let pr,l=performance.now(),acc=0;const it=setInterval(()=>{const n=performance.now(),dt=n-l;l=n;if(d.mode!=='drive'&&d.mode!=='pause')return;const r=d.byId['banteer-kanturk'];pr??=r.profile(mu,40,3,4.5);const rate=window.__k??1;acc+=dt/1000*120*rate;acc=Math.min(acc,200);while(acc>=1){acc--;d.sim(d.autopilot(d.car,r,d.prog,pr))}d.netFrame(0,dt/1000);d.scenery.update(d.car.x,d.car.z,1);},8);window.__it=it;res()}),[mu]);
+await Promise.all([drive(A,.62),drive(B,.5)]);
+await A.waitForFunction(()=>__dmr.mp?.went&&!__dmr.count,null,{timeout:60000});await B.waitForFunction(()=>__dmr.mp?.went&&!__dmr.count,null,{timeout:20000});console.log('both going, race clocks',await Promise.all([A,B].map(p=>p.evaluate(()=>__dmr.time.toFixed(2)))));
+await A.waitForTimeout(6000);
+const samp=await Promise.all([A,B].map(p=>p.evaluate(()=>new Promise(r=>{const o=[];const t=setInterval(()=>{const d=__dmr,q=d.rivals[0];o.push([performance.timeOrigin+performance.now(),d.car.x,d.car.z,q?.x,q?.z,q?.lag-d.rivals[0]?.lag]);if(o.length>=250){clearInterval(t);r(o)}},16)}))));
+const at=(s,t)=>{let i=s.findIndex(q=>q[0]>=t);if(i<1)return null;const a=s[i-1],b=s[i],f=(t-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]};
+let best=[9e9];for(let lag=60;lag<420;lag+=10){let e=0,n=0,mx=0;for(const q of samp[0]){const w=at(samp[1],q[0]-lag);if(!w)continue;const d=Math.hypot(w[0]-q[3],w[1]-q[4]);e+=d;n++;mx=Math.max(mx,d)}if(n>100&&e/n<best[0])best=[e/n,mx,lag]}
+console.log('B as drawn on A: mean error',best[0].toFixed(2),'m, worst',best[1].toFixed(2),'m, delay',best[2],'ms');
+await A.evaluate(()=>{__dmr.setGfx('phone');__dmr.draw()});await B.evaluate(()=>{__dmr.draw()});await B.screenshot({path:S+'mp_race.png'});
+for(const p of [A,B])await p.evaluate(()=>{window.__k=7});
+await A.waitForFunction(()=>!document.getElementById('pause').hidden,null,{timeout:60000});console.log('A results:',(await A.innerText('#res')).replace(/\n+/g,' '));
+await B.waitForFunction(()=>!document.getElementById('pause').hidden,null,{timeout:60000});await A.waitForTimeout(400);console.log('A later  :',(await A.innerText('#pt')),(await A.innerText('#res')).replace(/\n+/g,' '));console.log('B results:',(await B.innerText('#pt')),(await B.innerText('#res')).replace(/\n+/g,' '));await A.screenshot({path:S+'mp_res.png'});
+for(const p of [A,B])await p.evaluate(()=>clearInterval(window.__it));
+await Promise.all([A,B].map(async p=>{await p.click('#again');await p.waitForSelector('#lobby:not([hidden])',{timeout:40000})}));await A.click('#lleave');await B.waitForFunction(()=>document.querySelectorAll('#lps li').length===1,null,{timeout:8000});console.log('host left -> guest can start:',await B.isVisible('#lgo'),await B.inputValue('#lroute'));await b.close();

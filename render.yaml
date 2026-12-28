@@ -1,0 +1,11 @@
+# Free hosting on Render: New > Blueprint, pick this repository, Apply.
+services:
+  - type: web
+    name: duhallow-rally
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /

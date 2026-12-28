@@ -1,0 +1,3 @@
+// Acceleration and top speed on a flat, straight pretend road, against the real car's published figures.
+import * as C from '../game/js/core.js'; import { Car, SPECS } from '../game/js/physics.js';
+for (const k in SPECS) { const c = new Car(k); c.surface = () => ['road', 1, 0]; const b = C.W.routes[1].p[60]; c.reset(b[0], b[1], 0); c.collide = () => { }; let t = 0, h = 0; for (; t < 90; t += 1 / 120) { c.x = b[0]; c.z = b[1]; c.step(1 / 120, { throttle: 1, brake: 0, steer: 0 }); c.pitch = 0; if (!h && c.speed > 27.78) h = t; } console.log(SPECS[k].name, '0-100', h.toFixed(1), 's, top', (c.speed * 3.6) | 0, 'km/h, gear', c.gear); }

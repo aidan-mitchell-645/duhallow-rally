@@ -44,6 +44,10 @@ The whole game can be played from a controller. Press any button to wake it. In 
 
 Driving: triggers for go and brake, left stick to steer, A handbrake, B back on the road, X horn, Y camera, bumpers for gears, View for the map, Start to pause. In free drive, move the ring on the map with the left stick and press A to go there.
 
+## Changing the game
+
+All the code is here. `CLAUDE.md` is the working guide, for people and for Claude, and `DEVELOPMENT.md` has the background. To run it from source: `node tools/serve.mjs`, then open http://127.0.0.1:8080.
+
 ## Credits
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. Extra building footprints: Microsoft Global ML Building Footprints, ODbL. Elevation: Copernicus GLO-30, © DLR/Airbus, provided under Copernicus by the EU and ESA. A fan project, not connected with Fiat or with any shop or business shown.
