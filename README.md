@@ -11,7 +11,7 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `b6015014241f42cf46ee87e2cfb5a1f2813d051c51a61f6d85df4152431b4e9f`
+SHA-256: `d69e228aa913159dc1f29d1b130524b311811a4e9c7f0ed16e52566953998631`
 
 ## Updates
 
@@ -24,7 +24,7 @@ Play solo, split screen with two to four players on one PC, or online with up to
 In the Windows game choose **Play online**, put in your name and choose **Host online**. The game shows a QR code and a link. Friends scan it or open it in any phone or computer browser, with nothing to install. Friends with the Windows game can paste the link there instead.
 
 - Your PC runs the race, so keep the game open. The link is new each time and stops working when you stop hosting.
-- No router or firewall changes are needed. The link goes through Cloudflare's free [quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), which come with no uptime guarantee. The first time you host, the game downloads Cloudflare's connection tool (56 MB) and checks it.
+- No router or firewall changes are needed. The link goes through Cloudflare's free [quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), which come with no uptime guarantee. Cloudflare can take anything from a few seconds to about 20 minutes to switch a new link on. The QR code appears once the link really works. The first time you host, the game downloads Cloudflare's connection tool (56 MB) and checks it.
 - Anyone with the link can open the game while you are hosting. It gives access to the game only, not to anything else on your PC.
 
 ## The towns

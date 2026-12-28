@@ -287,17 +287,29 @@ async function getIn(code, create, at) {
 // Hosting from the Windows game: the app runs the server and opens a link to it (desktop/host.cjs)
 const app = window.dmrHost; let hosted = null, asking = 0;
 const invite = () => (hosted ? hosted.url + '/' : location.origin + location.pathname) + '#join-' + session.code.toLowerCase();
-app?.on(m => { if (m.s === 'off') { if (hosted) { hosted.off = true; lobby(); } } else if (asking) netSay(m.s === 'tool' ? `Getting the connection tool, first time only: ${Math.round(m.f * 100)}%` : 'Making a link to your PC'); });
+app?.on(m => {
+  if (m.s === 'tool') { if (asking) netSay(`Getting the connection tool, first time only: ${Math.round(m.f * 100)}%`); }
+  else if (hosted) { if (m.s === 'up') { hosted.url = m.url; drawInvite(); } else if (m.s === 'fail') hosted.fail = m.why; else if (m.s === 'off') hosted.off = true; lobby(); }
+});
 async function hostOnline() {
   if (!named()) return; const n = asking = performance.now(); $('mk').disabled = true; netSay('Starting'); const r = await app.start(); if (asking !== n) return; asking = 0; $('mk').disabled = false;
-  if (r.error !== undefined) return netSay(r.error); hosted = r; await getIn(newCode(), true, `ws://127.0.0.1:${r.port}/ws`); if (!session) return unhost(); const { default: qrcode } = await import('../lib/qrcode.js'); if (!session || hosted !== r) return;
-  const q = qrcode(0, 'M'); q.addData(invite()); q.make(); const c = $('lqr'), k = q.getModuleCount(), g = c.getContext('2d'); c.width = c.height = (k + 8) * 6; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); $('llink').textContent = invite(); lobby();
+  if (r.error !== undefined) return netSay(r.error); hosted = { since: performance.now() }; await getIn(newCode(), true, `ws://127.0.0.1:${r.port}/ws`); if (!session) return unhost(); drawInvite(); lobby();
+}
+async function drawInvite() {
+  const { default: qrcode } = await import('../lib/qrcode.js'); if (!session || !hosted?.url) return;
+  const q = qrcode(0, 'M'); q.addData(invite()); q.make(); const c = $('lqr'), k = q.getModuleCount(), g = c.getContext('2d'); c.width = c.height = (k + 8) * 6; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); $('llink').textContent = invite(); hosted.drawn = true; lobby();
+}
+function hostHint() {
+  if (hosted.fail) return hosted.fail; if (hosted.off) return 'The link has stopped working. Stop hosting, then host again to get a new one.';
+  if (hosted.drawn) return 'Friends scan this with their phone camera, or open the link in any browser. Keep the game open while they play.';
+  const s = Math.floor((performance.now() - hosted.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return s < 25 ? 'Making your link. The QR code will show here.' : `Waiting for Cloudflare to switch your link on (${t}). It can be quick or take up to 20 minutes. The QR code will show here as soon as it works, so leave the game open.`;
 }
 function unhost() { if (!app) return; if (asking || hosted) app.stop(); asking = 0; hosted = null; $('mk').disabled = false; }
 function quitNet() { session?.leave(); session = null; mp = null; unhost(); $('net').hidden = true; }
 async function toLobby() { const s = session; if (s?.host) s.set({ on: false, go: false }); await menu(); if (session) showNet(true); }
 function lobby() {
-  if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; $('lcopy').hidden = onClaude() || !hosted && !/^https?:$/.test(location.protocol); $('lhost').hidden = !hosted || !!hosted.off; $('lleave').textContent = hosted ? 'Stop hosting' : 'Leave'; $('lhint').textContent = hosted ? hosted.off ? 'The link has stopped working. Stop hosting, then host again to get a new one.' : 'Friends scan this with their phone camera, or open the link in any browser. Keep the game open while they play.' + (hosted.slow ? ' The link can take a minute to start working.' : '') : app ? 'You are in a friend\'s race.' : onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
+  if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; const live = !!hosted?.drawn && !hosted.off; $('lcopy').hidden = onClaude() || (hosted ? !live : !/^https?:$/.test(location.protocol)); $('lhost').hidden = !live; $('lleave').textContent = hosted ? 'Stop hosting' : 'Leave'; $('lhint').textContent = hosted ? hostHint() : app ? 'You are in a friend\'s race.' : onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
   $('lps').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), c = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'); c.style.background = PAINTS[p.paint][1]; n.textContent = p.name + (p.me ? ' (you)' : ''); s.textContent = (i ? '' : 'Host, ') + SPECS[p.spec].name; li.append(c, n, s); return li; }));
   $('lset').hidden = $('lgo').hidden = !h; if (g) { if (document.activeElement !== $('lroute')) $('lroute').value = g.r; if (document.activeElement !== $('lwx')) $('lwx').value = g.w; }
   if (!h && g) netSay(g.on ? 'A race is on. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : byId[g.r].title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
