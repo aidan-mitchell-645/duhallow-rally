@@ -32,7 +32,7 @@ function socketCarrier(code, url) {
 function tidy(p, routes, weathers, specs) {
   const d = p.d && typeof p.d === 'object' ? p.d : {}, g = d.g && typeof d.g === 'object' ? d.g : null, q = Array.isArray(d.p) && d.p.length === 12 && d.p.every(v => typeof v === 'number' && isFinite(v)) ? d.p : null;
   return { id: p.id, me: p.me, ok: typeof d.t === 'number', t: num(d.t, 1, 1e9, 1e9), name: (typeof d.n === 'string' ? d.n.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 16) : '') || 'Someone', paint: num(d.c, 0, 7) | 0, spec: specs.includes(d.s) ? d.s : 'race', ld: num(d.ld, 0, 1e9) | 0, fin: Array.isArray(d.f) ? [num(d.f[0], 0, 1e9), num(d.f[1], 0, 36000)] : [0, 0], p: q, ps: num(d.ps, 0, 1e9) | 0,
-    g: g && (g.r === 'free' || routes.includes(g.r)) && weathers.includes(g.w) ? { seq: num(g.seq, 0, 1e9) | 0, r: g.r, w: g.w, on: g.on === true, go: g.go === true, grid: Array.isArray(g.grid) ? g.grid.filter(x => typeof x === 'string').slice(0, MAX) : [] } : null };
+    g: g && (g.r === 'free' || routes(g.r)) && weathers.includes(g.w) ? { seq: num(g.seq, 0, 1e9) | 0, r: g.r, w: g.w, on: g.on === true, go: g.go === true, grid: Array.isArray(g.grid) ? g.grid.filter(x => typeof x === 'string').slice(0, MAX) : [] } : null };
 }
 export class Session {
   static async open(code, create, me, valid, at) { // at: a particular server, used by the Windows game

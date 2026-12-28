@@ -5,3 +5,4 @@ dist/
 *.tmp
 data/raw/*.tif
 data/raw/ms/
+data/raw/eircodes.json

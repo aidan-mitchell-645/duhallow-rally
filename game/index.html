@@ -46,6 +46,7 @@
   <p>Two to four players. Press <b>A</b> on each controller to join (Cross on PlayStation). If one isn't noticed, press any button on it first.</p>
   <ul id="sps"></ul><button id="skey" type="button">Add a keyboard player</button>
   <div id="sset"><label>Race<select id="sroute"></select></label><label>Weather<select id="swx"></select></label><label>Rivals<select id="sriv"></select></label></div>
+  <button id="splan" type="button">Make your own race</button>
   <p class="tip" id="stip"></p>
   <button id="sgo" type="button">Start</button><button id="sx" type="button">Back</button></div></div>
 <div id="net" hidden><div class="card">
@@ -59,8 +60,16 @@
     <button id="netx">Back</button></div>
   <div id="lobby" hidden><h2>Race code <b id="lcode"></b></h2><p id="lhint"></p><div id="lhost" hidden><canvas id="lqr" width="10" height="10" role="img" aria-label="QR code of the invite link"></canvas><span id="llink"></span></div><button id="lcopy" type="button">Copy the invite link</button>
     <ul id="lps"></ul>
-    <div id="lset"><label>Race<select id="lroute"></select></label><label>Weather<select id="lwx"></select></label></div>
+    <div id="lset"><label>Race<select id="lroute"></select></label><label>Weather<select id="lwx"></select></label></div><button id="lplan" type="button">Make your own race</button>
     <button id="lgo">Start for everyone</button><button id="lleave">Leave</button></div>
   <p id="netmsg" role="status"></p></div></div>
+<div id="plan" hidden><canvas id="planmap" aria-label="Map for picking the start and finish"></canvas><i id="plancur" hidden></i>
+  <div id="planzoom"><button id="pzin" type="button" aria-label="Zoom in">+</button><button id="pzout" type="button" aria-label="Zoom out">&minus;</button></div>
+  <div class="card"><h2>Your own race</h2>
+    <p>Tap the map, or type a place, a shop or an Eircode.</p>
+    <form id="pf0"><label>Start<input id="pin0" list="plist" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Boherbue, or P51 XXXX"></label><button>Find</button></form>
+    <form id="pf1"><label>Finish<input id="pin1" list="plist" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Hickeys, or P51 XXXX"></label><button>Find</button></form><datalist id="plist"></datalist>
+    <p id="planmsg" role="status"></p><a id="plang" target="_blank" rel="noopener" hidden>Open in Google Maps</a>
+    <div id="planrow"><button id="ppick" type="button">Pick on the map</button><button id="pswap" type="button">Swap ends</button><button id="px" type="button">Back</button></div><button id="pok" type="button" disabled>Use this race</button></div></div>
 <div id="osk" hidden><div class="card"><h2 id="oskh"></h2><output id="osktxt"></output><div id="oskk"></div><p id="osktip"></p></div></div>
 <script type="module" src="js/main.js"></script></body></html>

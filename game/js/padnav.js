@@ -36,9 +36,9 @@ export const typingOn = () => field && !osk.hidden;
 const draw = () => { shown.textContent = field.value || ' '; };
 function type(c) { if (field.value.length >= field.maxLength) return; field.value += field.id === 'code' || !field.value || /[ -]$/.test(field.value) ? c : c.toLowerCase(); draw(); }
 export const rub = () => { field.value = field.value.slice(0, -1); draw(); };
-export function closeKeys() { if (!field) return; osk.hidden = true; const f = field; field = null; focusOn(f); }
+export function closeKeys() { if (!field) return; osk.hidden = true; const f = field; field = null; focusOn(f); f.dispatchEvent(new Event('change')); }
 export function openKeys(input) {
-  field = input; document.getElementById('oskh').textContent = input.id === 'code' ? 'Race code' : 'Your name'; const K = document.getElementById('oskk'), b = (t, f, cls = '') => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.className = cls; x.onclick = f; return x; };
+  field = input; document.getElementById('oskh').textContent = input.id === 'code' ? 'Race code' : input.id === 'pin0' ? 'Start: a place or Eircode' : input.id === 'pin1' ? 'Finish: a place or Eircode' : 'Your name'; const K = document.getElementById('oskk'), b = (t, f, cls = '') => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.className = cls; x.onclick = f; return x; };
   const keys = input.id === 'code' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'"; K.replaceChildren(...[...keys].map(c => b(c, () => type(c)))); if (input.id !== 'code') K.append(b('Space', () => type(' '), 'wide')); K.append(b('Delete', rub, 'wide'), b('Done', closeKeys, 'wide'));
   osk.hidden = false; draw(); focusOn(K.firstChild);
 }

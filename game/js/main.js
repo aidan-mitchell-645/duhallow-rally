@@ -8,6 +8,7 @@ import { Route, Rival, NAMES, LEVELS, autopilot } from './race.js';
 import { Sound } from './audio.js';
 import { canvasTex } from './geo.js';
 import * as Nav from './padnav.js';
+import * as Plan from './plan.js';
 import { Session, Remote, newCode, cleanCode, readLink, onClaude } from './net.js';
 const { W, P, strokes } = C, $ = id => document.getElementById(id), rad = Math.PI / 180;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('dmr-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('dmr-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -42,6 +43,9 @@ const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBa
 const DN = 90; function makeDust() { const dust = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color('#b9ad92') } }, vertexShader: 'attribute float a;varying float o;void main(){o=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=(1.6-a)*900./-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;varying float o;void main(){float r=length(gl_PointCoord-.5);if(r>.5||o<=0.)discard;gl_FragColor=vec4(c,(.5-r)*o*.7);\n#include <colorspace_fragment>\n}' })); dust.frustumCulled = false; dust.p = new Float32Array(DN * 3); dust.a = new Float32Array(DN); dust.n = 0; dust.geometry.setAttribute('position', new THREE.BufferAttribute(dust.p, 3)); dust.geometry.setAttribute('a', new THREE.BufferAttribute(dust.a, 1)); scene.add(dust); dust.org = [0, 0, 0]; return dust; }
 
 const scenery = new Scenery(scene), sound = new Sound(), routes = W.routes.map(r => new Route(r)), byId = Object.fromEntries(routes.map(r => [r.id, r]));
+const made = new Map(); // custom races worked out so far: id to Route, or to { error }
+function planned(id) { let r = made.get(id); if (!r) { const p = Plan.plan(id); r = p.error ? p : new Route(p); if (made.size > 30) made.delete(made.keys().next().value); made.set(id, r); } return r; }
+const routeOf = id => byId[id] || (Plan.isCustom(id) && !planned(id).error ? planned(id) : undefined);
 let rivals = [], mode = 'load', wx = WEATHER.bright, route = null, count = 0, demo = null, clock = 0;
 // ---- players ----
 // One to four people play on this machine. The names below always describe the player being worked on;
@@ -73,7 +77,7 @@ const gfxNow = () => { const g = GFX[opt.gfx] || GFX.medium, n = players.length;
 function setGfx(k) { if (GFX[k]) opt.gfx = k; const g = gfxNow(); gfxFor = players.length; scenery.R = g.R; scenery.farR = g.far; scenery.farPx = g.fp || 1024; res = 1; scenery.centers = []; renderer.shadowMap.enabled = g.sh > 0; sun.castShadow = g.sh > 0; sun.shadow.mapSize.set(g.sh || 512, g.sh || 512); sun.shadow.map?.dispose(); sun.shadow.map = null; scene.traverse(m => { if (m.material) m.material.needsUpdate = true; }); size(); }
 let res = 1, slow = 0; // res drops by itself on a device that can't keep up
 const fov = f => { const a = box[2] / box[3]; if (a > 2.4) f *= .8; return a >= 1.1 ? f : Math.min(88, 2 * Math.atan(Math.tan(f * rad / 2) * 1.1 / Math.max(a, .55)) / rad); };
-function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, gfxNow().px) * res); renderer.setSize(w, h, false); layout(w, h); if (!$('big').hidden) drawBig(); }
+function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, gfxNow().px) * res); renderer.setSize(w, h, false); layout(w, h); if (!$('big').hidden) drawBig(); if (!$('plan').hidden) drawPlan(); }
 function layout(w, hh) { // two share top and bottom (side by side on very wide screens); three or four take a quarter each
   const n = players.length, side = n === 2 && w / hh > 2.1, cols = n > 2 || side ? 2 : 1, rows = n > 2 || (n === 2 && !side) ? 2 : 1, W2 = w / cols, H2 = hh / rows;
   for (const p of players) {
@@ -148,7 +152,7 @@ function padMap(dt) { // the big map: steer the ring with the stick or D-pad, th
 }
 const clampTo = (v, m) => Math.max(10, Math.min(m - 10, v));
 function hot(c) {
-  if (c === 'Escape') { if (!$('big').hidden) return showBig(false); if (mode === 'drive') pause(true); else if (mode === 'pause' && !ended() && !lost) pause(false); else if (!$('split').hidden) showSplit(false); }
+  if (c === 'Escape') { if (!$('plan').hidden) return showPlan(false); if (!$('big').hidden) return showBig(false); if (mode === 'drive') pause(true); else if (mode === 'pause' && !ended() && !lost) pause(false); else if (!$('split').hidden) showSplit(false); }
   if (mode !== 'drive') return; if (c === 'KeyC') camMode = (camMode + 1) % 4; if (c === 'KeyM' && !split) showBig($('big').hidden); if (c === 'KeyR') recover(); if (c === 'KeyH') sound.tone([415, 523], .45, .1, 'sawtooth');
 }
 function recover() { // back onto the route, or the nearest road when roaming
@@ -171,7 +175,7 @@ async function start(free, g = null, who = null) {
   mode = 'load'; setPlayers(who); lost = null; over = false; raceT = endAt = 0; sound.start(); store.set('opt', opt); showMenu(false); $('net').hidden = $('split').hidden = true; $('pause').hidden = true; $('big').hidden = true; calm(); mp = g ? { seq: g.seq, up: false, went: false, t0: 0 } : null; clearRivals(); setWeather(g ? g.w : opt.weather); each(() => { newMine(); finish = 0; time = 0; best = prog = 0; msgT = 0; note = null; h.msg.textContent = ''; car.auto = opt.box === 'auto'; });
   if (free) { route = null; const k = W.poi.find(p => p.n === 'Kanturk' && p.k === 'town'), p = roadNear(k.x, k.z); if (g) { const n = Math.max(0, session.players().findIndex(q => q.me)) * 9, a = p[2]; p[0] -= Math.sin(a) * n; p[1] -= Math.cos(a) * n; const q = roadNear(p[0], p[1], a); p.splice(0, 3, ...q); } await loadArea(p[0], p[1], 'Heading for Kanturk'); count = 0; each((q, i) => { car.reset(...(i ? roadNear(p[0] - Math.sin(p[2]) * 9 * i, p[1] - Math.cos(p[2]) * 9 * i, p[2]) : p)); say('Off you go', split ? '' : padUI ? `Press ${Nav.names(myGp()).view} for the map, where you can jump anywhere` : tch.on ? 'Open the map and tap anywhere to jump there' : 'Press M for the map and click anywhere to jump there', 4); }); }
   else {
-    route = byId[g ? g.r : opt.route]; const s0 = 62, a = route.at(s0); await loadArea(a.x, a.z, 'Driving out to ' + route.a);
+    route = routeOf(g ? g.r : opt.route); const s0 = 62, a = route.at(s0); await loadArea(a.x, a.z, 'Driving out to ' + route.a);
     const nr = g || (split && opt.srivals === 'none') ? 0 : 6 - players.length, used = split ? players.map(p => p.paint) : [+opt.paint], free8 = PAINTS.map((_, i) => (used[0] + i) % PAINTS.length).filter(i => !used.includes(i)), lvl = split ? opt.srivals : opt.level, rsp = split ? players[0].spec : opt.spec;
     NAMES.slice(0, nr).forEach((_, n) => { const r = new Rival(route, n, NAMES[n], lvl, SPECS[rsp], wx.wet); r.place(s0 - n * 9.5); r.mesh = makeCar({ color: PAINTS[free8[n % free8.length]][1], race: rsp === 'race', num: [7, 11, 23, 42, 99][n] }); scene.add(r.mesh.root); rivals.push(r); });
     const n = g ? Math.max(0, g.grid.indexOf(session.players().find(q => q.me)?.id)) : 0, sg = g ? s0 - 2 - n * 7.5 : s0 - 47.5, q = route.at(sg), sd = g && n % 2 ? -.9 : .9; car.reset(q.x + Math.cos(q.yaw) * sd, q.z - Math.sin(q.yaw) * sd, q.yaw); prog = best = sg; count = 3.999;
@@ -263,26 +267,83 @@ async function goMap(cx, cy) { const r = devicePixelRatio || 1, [x, z] = big.inv
 // ---- menu ----
 function opts(id, list, key, sw) { const el = $(id); el.replaceChildren(...list.map(([v, n, c]) => { const b = document.createElement('button'); b.type = 'button'; if (sw) { b.style.setProperty('--c', c); b.title = n; b.setAttribute('aria-label', n); } else b.textContent = n; b.setAttribute('aria-pressed', String(opt[key]) === String(v)); b.onclick = () => { opt[key] = v; store.set('opt', opt); opts(id, list, key, sw); if (key === 'spec' || key === 'paint') newMine(); if (key === 'weather') setWeather(v); if (key === 'gfx') setGfx(v); if (key === 'spec') facts(); el.querySelector('[aria-pressed=true]')?.focus(); }; return b; })); }
 function facts() {
-  const r = byId[opt.route], c = $('routemap'), g = c.getContext('2d'), cw = c.width = (c.clientWidth || 450) * 2, ch = c.height = (c.clientHeight || 220) * 2; if (r) { let b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < r.n; i++) b = [Math.min(b[0], r.x[i]), Math.min(b[1], r.z[i]), Math.max(b[2], r.x[i]), Math.max(b[3], r.z[i])]; const m = 900; mapOn(g, cw, ch, [b[0] - m, b[1] - m, b[2] + m, b[3] + m], r, ['town', 'village', 'hamlet', 'peak']); } else mapOn(g, cw, ch, bx, null, ['town', 'village']);
+  const r = routeOf(opt.route), c = $('routemap'), g = c.getContext('2d'), cw = c.width = (c.clientWidth || 450) * 2, ch = c.height = (c.clientHeight || 220) * 2; if (r) { let b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < r.n; i++) b = [Math.min(b[0], r.x[i]), Math.min(b[1], r.z[i]), Math.max(b[2], r.x[i]), Math.max(b[3], r.z[i])]; const m = 900; mapOn(g, cw, ch, [b[0] - m, b[1] - m, b[2] + m, b[3] + m], r, ['town', 'village', 'hamlet', 'peak']); } else mapOn(g, cw, ch, bx, null, ['town', 'village']);
   const f = $('facts'), bit = (a, b) => { const s = document.createElement('span'), q = document.createElement('b'); q.textContent = a; s.append(q, ' ' + b); return s; }; f.replaceChildren();
   if (r) { const p = document.createElement('p'); p.textContent = r.via.length ? `${r.a} to ${r.b === r.a ? r.a + ' again' : r.b}, by ${r.via.join(', ')}.` : `${r.a} to ${r.b}.`; const t = store.get('best', {})[r.id + '/' + opt.spec]; f.append(p, bit(r.km + ' km', r.refs.length ? r.refs.join(', ') : 'local roads'), bit(r.climb + ' m', 'climbing'), bit(r.lo + ' to ' + r.hi + ' m', 'above sea level')); if (t) f.append(bit(fmt(t), 'your best')); }
+  else if (opt.route === 'custom') { const p = document.createElement('p'); p.textContent = 'Race between any two places in Duhallow. Pick them on the map, or type a place or an Eircode.'; f.append(p); }
   else { const p = document.createElement('p'); p.textContent = 'The whole barony, no clock. Go where you like.'; f.append(p, bit(W.meta.areaKm2 + ' km²', 'at full scale'), bit(W.meta.roadKm.toLocaleString('en-IE') + ' km', 'of real roads and lanes')); }
-  $('go').textContent = r ? 'Start race' : 'Start driving';
+  if (Plan.isCustom(opt.route)) { const b = document.createElement('button'); b.type = 'button'; b.id = 'replan'; b.textContent = 'Change'; b.onclick = () => showPlan(true); f.append(b); }
+  $('go').textContent = r ? 'Start race' : opt.route === 'custom' ? 'Pick the places' : 'Start driving';
 }
-function menuRoutes() { $('routes').replaceChildren(...[...routes.map(r => [r.id, r.title, r.km + ' km']), ['free', 'Free drive', W.meta.areaKm2 + ' km²']].map(([id, t, k]) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); n.textContent = t; s.textContent = k; b.append(n, s); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', opt.route === id); b.onclick = () => { opt.route = id; for (const q of $('routes').children) q.setAttribute('aria-selected', q === b); facts(); }; return b; })); }
+const customId = () => routeOf(opt.custom) ? opt.custom : 'custom';
+function menuRoutes() { $('routes').replaceChildren(...[[customId(), 'Your own race', routeOf(opt.custom) ? routeOf(opt.custom).km + ' km' : 'New'], ...routes.map(r => [r.id, r.title, r.km + ' km']), ['free', 'Free drive', W.meta.areaKm2 + ' km²']].map(([id, t, k]) => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); n.textContent = t; s.textContent = k; b.append(n, s); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', opt.route === id); b.onclick = () => { opt.route = id; for (const q of $('routes').children) q.setAttribute('aria-selected', q === b); facts(); }; return b; })); }
 function showMenu(on) { $('menu').hidden = !on; if (on) { menuRoutes(); facts(); if (padUI) $('go').focus(); } }
-$('go').onclick = () => { wide(); start(!byId[opt.route]); }; $('resume').onclick = () => { if (ended() && !mp) { route = null; clearRivals(); over = false; endAt = 0; each(() => { h.race.hidden = true; finish = 0; }); } pause(false); }; $('again').onclick = () => { $('pause').hidden = true; if (mp) toLobby(); else start(!route, null, split); }; $('quit').onclick = () => { $('pause').hidden = true; if (session) quitNet(); menu(); };
-async function menu() { mode = 'load'; mp = null; setPlayers(null); lost = null; over = false; endAt = 0; $('hud').hidden = $('touch').hidden = $('big').hidden = true; clearRivals(); setWeather(opt.weather); newMine(); route = null; finish = count = 0; car.auto = true; const r = byId['boggeragh'], s = 4200; const p = r.at(s); await loadArea(p.x, p.z, 'Loading the barony'); car.reset(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw), p.yaw); demo = { r, s }; showMenu(true); mode = 'menu'; }
+$('go').onclick = () => { if (opt.route === 'custom') return showPlan(true); wide(); start(!routeOf(opt.route)); }; $('resume').onclick = () => { if (ended() && !mp) { route = null; clearRivals(); over = false; endAt = 0; each(() => { h.race.hidden = true; finish = 0; }); } pause(false); }; $('again').onclick = () => { $('pause').hidden = true; if (mp) toLobby(); else start(!route, null, split); }; $('quit').onclick = () => { $('pause').hidden = true; if (session) quitNet(); menu(); };
+async function menu() { mode = 'load'; mp = null; setPlayers(null); lost = null; over = false; endAt = 0; $('hud').hidden = $('touch').hidden = $('big').hidden = true; clearRivals(); setWeather(opt.weather); newMine(); route = null; finish = count = 0; car.auto = true; const r = routeOf('boggeragh'), s = 4200; const p = r.at(s); await loadArea(p.x, p.z, 'Loading the barony'); car.reset(p.x + Math.cos(p.yaw), p.z - Math.sin(p.yaw), p.yaw); demo = { r, s }; showMenu(true); mode = 'menu'; }
+
+// ---- making a race of your own ----
+const raceList = (also = '') => [...routes.map(r => [r.id, `${r.title}, ${r.km} km`]), ...[...new Set([opt.custom, also])].filter(id => Plan.isCustom(id) && routeOf(id)).map(id => [id, `${routeOf(id).a} to ${routeOf(id).b}, ${routeOf(id).km} km`]), ['free', 'Free drive together']];
+function fillRaces(id, val) { const l = raceList(val), e = $(id), k = l.map(x => x[0]).join(); if (e.dataset.k !== k) { e.dataset.k = k; e.replaceChildren(...l.map(([v, n]) => new Option(n, v))); } e.value = val; }
+let pl = null, pview = null, pat = null, picking = false, pmoved = 0; // pl: the two ends { x, z, n } and which is next; pview: middle of the map and metres across
+function showPlan(on) {
+  $('plan').hidden = !on; $('plancur').hidden = true; picking = false; if (!on) { document.activeElement?.blur(); if (padUI && !$('menu').hidden && $('net').hidden && $('split').hidden) $('go').focus(); return; }
+  const from = routeOf(opt.custom), e = from ? Plan.ends(opt.custom) : [null, null]; pl = { e: [0, 1].map(i => e[i] && { ...e[i], n: from[i ? 'b' : 'a'] }), at: from ? 0 : 0, code: ['', ''] };
+  if (!$('plist').children.length) $('plist').append(...Plan.places().map(p => new Option('', p.n))); pview = { x: (bx[0] + bx[2]) / 2, z: (bx[1] + bx[3]) / 2, m: 0 }; planFields(); planTell(from ? 'Change either end, or go with this.' : 'Pick the start.'); planFit(); if (padUI) $('ppick').focus();
+}
+const planTell = (t, code = '') => { $('planmsg').textContent = t; $('plang').hidden = !code; if (code) { $('plang').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(code); $('plang').textContent = `Open ${code} in Google Maps`; } };
+const planFields = () => { for (const i of [0, 1]) { $('pin' + i).value = pl.e[i]?.n || ''; $('pf' + i).classList.toggle('next', pl.at === i); } $('pswap').disabled = !pl.e[0] && !pl.e[1]; };
+const planRace = () => pl.e[0] && pl.e[1] ? planned(Plan.idOf(...pl.e)) : null;
+function planSet(i, p, quiet) { // one end is known: move on to the other, and work out the road when both are
+  pl.e[i] = p; pl.at = pl.e[1 - i] ? i : 1 - i; planFields(); const r = planRace(); $('pok').disabled = !r || !!r.error;
+  if (!quiet) planTell(r ? r.error || `${r.a} to ${r.b}: ${r.km} km by ${r.refs.length ? r.refs.slice(0, 5).join(', ') : 'local roads'}, climbing ${r.climb} m.` : `${i ? 'Finish' : 'Start'}: ${p.n}. Now pick the ${i ? 'start' : 'finish'}.`); planFit();
+}
+function planFind(i) {
+  const v = $('pin' + i).value; if (!v.trim()) return; const r = Plan.find(v, opt.eir), code = pl.code[i]; pl.at = i; if (r.error !== undefined) { pl.code[i] = r.code || ''; pl.e[i] = null; $('pok').disabled = true; planTell(r.error, r.code); planFields(); drawPlan(); $('pin' + i).value = v; return; }
+  if (code && r.n === 'That location') r.n = keepCode(code, r); else if (r.n === 'That location') r.n = Plan.spot(r.x, r.z).n; pl.code[i] = ''; planSet(i, r);
+}
+function keepCode(code, p) { const l = Object.entries(opt.eir || {}).filter(q => q[0] !== code).slice(-40); opt.eir = Object.fromEntries([...l, [code, [Math.round(p.x), Math.round(p.z)]]]); store.set('opt', opt); return code; } // an Eircode the player has placed is remembered on this device
+function planPick(cx, cy) { const r = devicePixelRatio || 1, [x, z] = pat.inv(cx * r, cy * r), p = Plan.spot(x, z), i = pl.at; if (p.error) return planTell(p.error); if (pl.code[i]) { p.n = keepCode(pl.code[i], p); pl.code[i] = ''; } planSet(i, p); }
+function planFit() { // show the whole race, or keep the view the player has chosen while picking
+  const [a, b] = pl.e, r = planRace(); if (a && b) { const xs = r && !r.error ? r.x : [a.x, b.x], zs = r && !r.error ? r.z : [a.z, b.z]; let q = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < xs.length; i++) q = [Math.min(q[0], xs[i]), Math.min(q[1], zs[i]), Math.max(q[2], xs[i]), Math.max(q[3], zs[i])]; const s = planSpace(); pview = { x: (q[0] + q[2]) / 2, z: (q[1] + q[3]) / 2, m: Math.max((q[2] - q[0]) / s.w, (q[3] - q[1]) / s.h, 1.2) * 1.15 }; } drawPlan();
+}
+const planSpace = () => { const c = $('plan').querySelector('.card').getBoundingClientRect(), W_ = innerWidth, H_ = innerHeight, side = c.width < W_ * .7; return side ? { x: c.right, y: 0, w: W_ - c.right - 76, h: H_ } : { x: 0, y: 0, w: W_, h: Math.max(120, c.top) }; }; // the part of the map not under the card
+function drawPlan() {
+  const c = $('planmap'), r = devicePixelRatio || 1, s = planSpace(), w = innerWidth, h = innerHeight; c.style.transform = ''; c.width = w * r; c.height = h * r; if (!pview.m) pview.m = Math.max((bx[2] - bx[0]) / s.w, (bx[3] - bx[1]) / s.h) * 1.05;
+  const m = pview.m, x0 = pview.x - (s.x + s.w / 2) * m, z0 = pview.z - (s.y + s.h / 2) * m, p = 26 / r * m, g = c.getContext('2d'), q = planRace(); // mapOn leaves a 26 pixel margin
+  pat = mapOn(g, c.width, c.height, [x0 + p, z0 + p, x0 + w * m - p, z0 + h * m - p], q && !q.error ? q : null, m < 9 ? ['town', 'village', 'hamlet', 'locality', 'peak', 'pub'] : ['town', 'village', 'hamlet', 'peak']);
+  pl.e.forEach((e, i) => { if (!e) return; const x = pat.X(e.x), y = pat.Z(e.z), R = 15 * r; g.beginPath(); g.arc(x, y - R * 1.6, R, Math.PI * .85, Math.PI * .15); g.lineTo(x, y); g.closePath(); g.fillStyle = i ? '#fff' : '#7ee081'; g.strokeStyle = '#111'; g.lineWidth = 3 * r; g.fill(); g.stroke(); g.fillStyle = '#111'; g.font = `900 ${R * 1.25}px Overpass,Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i ? 'F' : 'S', x, y - R * 1.55); });
+}
+let zt = 0; const planLater = () => { clearTimeout(zt); zt = setTimeout(() => { if (!$('plan').hidden) drawPlan(); }, 90); };
+function planZoom(f, cx, cy) { const s = planSpace(); cx ??= s.x + s.w / 2; cy ??= s.y + s.h / 2; const m = Math.max(.8, Math.min((bx[2] - bx[0]) / Math.min(s.w, s.h) * 1.6, pview.m * f)), dx = cx - s.x - s.w / 2, dy = cy - s.y - s.h / 2; pview.x += dx * (pview.m - m); pview.z += dy * (pview.m - m); pview.m = m; planPan(0, 0); planLater(); }
+function planPan(dx, dy) { pview.x = Math.max(bx[0], Math.min(bx[2], pview.x - dx * pview.m)); pview.z = Math.max(bx[1], Math.min(bx[3], pview.z - dy * pview.m)); }
+{ // drag to move, wheel or pinch to zoom, tap to pick
+  const c = $('planmap'), pts = new Map(); let d0 = 0;
+  c.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) pmoved = 0; else pmoved = 99; d0 = 0; try { c.setPointerCapture(e.pointerId); } catch { /* already lifted */ } document.activeElement?.blur(); });
+  c.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; pmoved += Math.hypot(dx, dy); if (pts.size > 1) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0) planZoom(d0 / Math.max(20, d), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d0 = d; planPan(dx / 2, dy / 2); } else if (pmoved > 8) { planPan(dx, dy); planLater(); } });
+  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, e => { const had = pts.delete(e.pointerId); if (k === 'pointerup' && had && !pts.size && pmoved <= 8) planPick(e.clientX, e.clientY); });
+  c.addEventListener('wheel', e => { e.preventDefault(); planZoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .006), e.clientX, e.clientY); }, { passive: false });
+}
+for (const i of [0, 1]) { $('pf' + i).onsubmit = e => { e.preventDefault(); planFind(i); }; $('pin' + i).onchange = () => planFind(i); $('pin' + i).onfocus = () => { pl.at = i; for (const j of [0, 1]) $('pf' + j).classList.toggle('next', i === j); $('pin' + i).select(); }; }
+$('pzin').onclick = () => planZoom(.6); $('pzout').onclick = () => planZoom(1.6); $('px').onclick = () => showPlan(false); $('pswap').onclick = () => { pl.e.reverse(); pl.code.reverse(); if (pl.e[0] && pl.e[1]) planSet(0, pl.e[0]); else { pl.at = pl.e[0] ? 1 : 0; planFields(); drawPlan(); } };
+$('ppick').onclick = () => { const s = planSpace(); picking = true; curX = s.x + s.w / 2; curY = s.y + s.h / 2; document.activeElement?.blur(); };
+$('pok').onclick = () => { const r = planRace(); if (!r || r.error) return; opt.custom = opt.route = r.id; store.set('opt', opt); showPlan(false); menuRoutes(); facts(); if (!$('split').hidden) fillRaces('sroute', r.id); if (session?.host) { session.set({ r: r.id }); lobby(); } };
+$('lplan').onclick = $('splan').onclick = () => showPlan(true);
+let padAt = 0; function padPlan() { // from a controller: the ring picks a spot, everything else is buttons
+  const cur = $('plancur'), now = performance.now(), dt = Math.min(.1, (now - padAt) / 1000), g = myGp(); padAt = now; if (!g) return; const b = i => g.buttons[i]?.value || 0, a = i => Math.abs(g.axes[i] || 0) > .15 ? g.axes[i] : 0, v = innerWidth * .4 * dt;
+  curX = clampTo(curX + (a(0) + b(15) - b(14)) * v, innerWidth); curY = clampTo(curY + (a(1) + b(13) - b(12)) * v, innerHeight); cur.style.left = curX + 'px'; cur.style.top = curY + 'px'; if (a(2) || a(3)) { planPan(-a(2) * v * 1.5, -a(3) * v * 1.5); planLater(); }
+  if (anyHit(5)) planZoom(.6, curX, curY); if (anyHit(4)) planZoom(1.6, curX, curY); if (anyHit(1)) { picking = false; $('ppick').focus(); } else if (anyHit(0)) { planPick(curX, curY); if (planRace() && !planRace().error) { picking = false; $('pok').focus(); } }
+  cur.hidden = !picking;
+}
 
 // ---- online ----
-let session = null, mp = null, lastSeq = 0, sentAt = 0, startAt = 0; const MW = Object.keys(WEATHER), VALID = [routes.map(r => r.id), MW, Object.keys(SPECS)];
+let session = null, mp = null, lastSeq = 0, sentAt = 0, startAt = 0; const MW = Object.keys(WEATHER), VALID = [id => !!routeOf(id), MW, Object.keys(SPECS)];
 const netSay = t => { $('netmsg').textContent = t; };
 const meNow = () => ({ n: opt.nick, c: +opt.paint, s: opt.spec });
 function showNet(on) { $('net').hidden = !on; $('netjoin').hidden = !!session; $('lobby').hidden = !session; if (on && !session && !$('nick').value) $('nick').value = opt.nick || ''; if (on) lobby(); }
 const named = () => { opt.nick = $('nick').value.trim().slice(0, 16); if (!opt.nick) { netSay('Put in a name first, so the others know who you are.'); $('nick').focus(); return false; } store.set('opt', opt); sound.start(); return true; };
 async function getIn(code, create, at) {
   if (!named()) return; netSay('Connecting'); $('mk').disabled = true;
-  try { session = await Session.open(code, create, { ...meNow(), r: byId[opt.route] ? opt.route : 'free', w: opt.weather }, VALID, at); lastSeq = 0; session.change = netTick; netSay(''); showNet(true); netTick(); } catch (e) { netSay(e.message); } $('mk').disabled = false;
+  try { session = await Session.open(code, create, { ...meNow(), r: routeOf(opt.route) ? opt.route : 'free', w: opt.weather }, VALID, at); lastSeq = 0; session.change = netTick; netSay(''); showNet(true); netTick(); } catch (e) { netSay(e.message); } $('mk').disabled = false;
 }
 // Hosting from the Windows game: the app runs the server and opens a link to it (desktop/host.cjs)
 const app = window.dmrHost; let hosted = null, asking = 0;
@@ -311,8 +372,8 @@ async function toLobby() { const s = session; if (s?.host) s.set({ on: false, go
 function lobby() {
   if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; const live = !!hosted?.drawn; $('lcopy').hidden = onClaude() || (hosted ? !live : !/^https?:$/.test(location.protocol)); $('lhost').hidden = !live; $('lleave').textContent = hosted ? 'Stop hosting' : 'Leave'; $('lhint').textContent = hosted ? hostHint() : app ? 'You are in a friend\'s race.' : onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
   $('lps').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), c = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'); c.style.background = PAINTS[p.paint][1]; n.textContent = p.name + (p.me ? ' (you)' : ''); s.textContent = (i ? '' : 'Host, ') + SPECS[p.spec].name; li.append(c, n, s); return li; }));
-  $('lset').hidden = $('lgo').hidden = !h; if (g) { if (document.activeElement !== $('lroute')) $('lroute').value = g.r; if (document.activeElement !== $('lwx')) $('lwx').value = g.w; }
-  if (!h && g) netSay(g.on ? 'A race is on. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : byId[g.r].title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
+  $('lset').hidden = $('lgo').hidden = $('lplan').hidden = !h; if (g) { if (document.activeElement !== $('lroute')) fillRaces('lroute', g.r); if (document.activeElement !== $('lwx')) $('lwx').value = g.w; }
+  if (!h && g) netSay(g.on ? 'A race is on. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : Plan.isCustom(g.r) ? `${routeOf(g.r).a} to ${routeOf(g.r).b}, ${routeOf(g.r).km} km` : routeOf(g.r).title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
 }
 function netTick() { // reacts to what the host says; safe to call at any time
   if (!session) return; if (session.lost) { const m = session.lost, was = mp; quitNet(); if (was) { clearRivals(); menu().then(() => { showNet(true); netSay(m); }); } else { showNet(true); netSay(m); } return; }
@@ -335,23 +396,23 @@ $('online').onclick = () => showNet(true); $('netx').onclick = () => { unhost();
 if (app) { $('mk').textContent = 'Host online'; $('hostp').hidden = $('jl').hidden = false; $('jf').hidden = true; }
 $('jl').onsubmit = e => { e.preventDefault(); const l = readLink($('link').value); if (!l) return netSay('Paste the whole link your friend sent you.'); getIn(l.code, false, l.url); };
 $('lgo').onclick = () => { const g = session.game; session.set({ seq: g.seq + 1, on: true, go: false, grid: session.players().map(p => p.id) }); netTick(); }; $('lleave').onclick = () => { netSay(''); quitNet(); showNet(true); };
-for (const [id, l] of [['lroute', [...routes.map(r => [r.id, `${r.title}, ${r.km} km`]), ['free', 'Free drive together']]], ['lwx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])]]) { $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v))); $(id).onchange = () => { session?.host && session.set({ r: $('lroute').value, w: $('lwx').value }); $(id).blur(); }; }
+for (const [id, l] of [['lroute', raceList()], ['lwx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])]]) { $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v))); $(id).onchange = () => { session?.host && session.set({ r: $('lroute').value, w: $('lwx').value }); $(id).blur(); }; }
 $('lcopy').onclick = async () => { const u = invite(); try { await navigator.clipboard.writeText(u); netSay('Link copied.'); } catch { netSay(u); } };
 
 // ---- split screen: who is playing ----
-let seats = []; const SK = Object.keys(SPECS), rid = () => [...routes.map(r => r.id), 'free'];
+let seats = []; const SK = Object.keys(SPECS), rid = () => [customId(), ...routes.map(r => r.id), 'free'];
 const freePaint = (from, d, not) => { let p = from; for (let i = 0; i < PAINTS.length; i++) { p = (p + d + PAINTS.length) % PAINTS.length; if (!seats.some(q => q !== not && q.paint === p)) return p; } return from; };
 function sit(src) { if (seats.length > 3 || seats.some(q => q.src === src)) return; seats.push({ src, paint: seats.some(q => q.paint === +opt.paint) ? freePaint(+opt.paint, 1) : +opt.paint, spec: opt.spec }); drawSeats(); }
-const goSplit = () => { if (seats.length < 2 || mode !== 'menu') return; opt.route = $('sroute').value; opt.weather = $('swx').value; opt.srivals = $('sriv').value; start(!byId[opt.route], null, seats.map(q => ({ ...q }))); };
+const goSplit = () => { if (seats.length < 2 || mode !== 'menu') return; opt.route = $('sroute').value; opt.weather = $('swx').value; opt.srivals = $('sriv').value; start(!routeOf(opt.route), null, seats.map(q => ({ ...q }))); };
 function drawSeats() {
   $('sps').replaceChildren(...[0, 1, 2, 3].map(i => { const li = document.createElement('li'), q = seats[i]; if (!q) { li.className = 'no'; li.textContent = 'Press A to join'; return li; } const b = (t, l, f) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; x.setAttribute('aria-label', l); x.onclick = () => { f(); drawSeats(); }; return x; };
     const c = b('', `Player ${i + 1} paint: ${PAINTS[q.paint][0]}`, () => { q.paint = freePaint(q.paint, 1, q); }); c.className = 'dot'; c.style.setProperty('background', PAINTS[q.paint][1], 'important'); const n = document.createElement('span'), s = document.createElement('small'); n.textContent = 'Player ' + (i + 1); s.textContent = q.src === 'keys' ? 'Keyboard' : 'Controller ' + (q.src + 1); n.append(s); li.append(c, n, b(SPECS[q.spec].name, `Player ${i + 1} car: ${SPECS[q.spec].name}`, () => { q.spec = SK[(SK.indexOf(q.spec) + 1) % SK.length]; }), b('Leave', `Player ${i + 1}: leave`, () => { seats.splice(i, 1); })); return li; }));
   $('sgo').disabled = seats.length < 2; $('sgo').textContent = seats.length < 2 ? 'Two players needed' : 'Start'; $('skey').hidden = seats.length > 3 || seats.some(q => q.src === 'keys');
 }
-function showSplit(on) { $('split').hidden = !on; if (!on) return; opt.srivals ??= opt.level; $('sroute').value = byId[opt.route] ? opt.route : 'free'; $('swx').value = opt.weather; $('sriv').value = opt.srivals; seats = seats.filter(q => q.src === 'keys' || pads.some(g => g.index === q.src)); drawSeats(); document.activeElement?.blur(); }
+function showSplit(on) { $('split').hidden = !on; if (!on) return; opt.srivals ??= opt.level; fillRaces('sroute', routeOf(opt.route) ? opt.route : 'free'); $('swx').value = opt.weather; $('sriv').value = opt.srivals; seats = seats.filter(q => q.src === 'keys' || pads.some(g => g.index === q.src)); drawSeats(); document.activeElement?.blur(); }
 function padMenu() { // in the menu: A joins, and everything on the joining card can be done from a controller
   const label = pads.length > 1 ? `Split screen, ${pads.length} controllers` : 'Split screen'; if ($('splitgo').textContent !== label) $('splitgo').textContent = label;
-  if ($('split').hidden) return padScreens();
+  if (!$('plan').hidden && picking) return padPlan(); if ($('split').hidden || !$('plan').hidden) return padScreens();
   const n = seats.length; seats = seats.filter(q => q.src === 'keys' || pads.some(g => g.index === q.src)); if (n !== seats.length) drawSeats();
   for (const g of pads) { const hit = i => padHits[g.index]?.[i], q = seats.find(x => x.src === g.index); if (!q) { if (hit(0)) sit(g.index); else if (hit(1)) return showSplit(false); continue; }
     if (hit(1)) { seats.splice(seats.indexOf(q), 1); drawSeats(); continue; } for (const [b, d] of [[14, -1], [15, 1]]) if (hit(b)) { q.paint = freePaint(q.paint, d, q); drawSeats(); } for (const [b, d] of [[12, 2], [13, 1]]) if (hit(b)) { q.spec = SK[(SK.indexOf(q.spec) + d) % SK.length]; drawSeats(); }
@@ -360,14 +421,16 @@ function padMenu() { // in the menu: A joins, and everything on the joining card
 function padScreens() { // main menu, online screens and the screen keyboard: move, choose, go back
   const d = Nav.direction(pads), a = anyHit(0), b = anyHit(1), x = anyHit(2), go = anyHit(9), by = (anyHit(5) ? 1 : 0) - (anyHit(4) ? 1 : 0);
   if (Nav.typingOn()) { if (go || b) return Nav.closeKeys(); if (x) Nav.rub(); if (d) Nav.move($('osk'), d); if (a) Nav.current($('osk'))?.click(); return; }
-  const net = !$('net').hidden, root = $(net ? 'net' : 'menu'), first = net ? (session ? $('lgo') : $(opt.nick ? 'mk' : 'nick')) : $('go'), at = Nav.current(root); if (!pads.length || !padUI) return;
+  const plan = !$('plan').hidden, net = !plan && !$('net').hidden, root = $(plan ? 'plan' : net ? 'net' : 'menu'), first = plan ? $('ppick') : net ? (session ? $('lgo') : $(opt.nick ? 'mk' : 'nick')) : $('go'), at = Nav.current(root); if (!pads.length || !padUI) return;
   if (!at) { Nav.focusOn(first.closest('[hidden]') ? $('lleave') : first); if (a) return; }
+  if (plan && b) return $('px').click(); if (plan && go) return $('pok').disabled ? undefined : $('pok').click();
   if (b && net) { if (session) return $('lleave').focus(); return $('netx').click(); }
+  if (by && plan) return planZoom(by > 0 ? .6 : 1.6);
   if (by) { if (!net) { const l = rid(), n = $('routes').children[(l.indexOf(opt.route) + by + l.length) % l.length]; n.click(); n.scrollIntoView({ block: 'nearest' }); } else if (session?.host) Nav.step(at?.id === 'lwx' ? $('lwx') : $('lroute'), by); }
   if (go) { if (!net) return $('go').click(); if (session?.host) return $('lgo').click(); }
   if (d) Nav.move(root, d, first); else if (a && at) { if (at.tagName === 'SELECT') Nav.step(at, 1); else if (at.id === 'link') navigator.clipboard.readText().then(t => { at.value = t.trim().slice(0, 200); }, () => { }); else if (at.tagName === 'INPUT') Nav.openKeys(at); else { at.click(); if (at.id === 'splitgo') sit(a.index); } }
 }
-for (const [id, l] of [['sroute', [...routes.map(r => [r.id, `${r.title}, ${r.km} km`]), ['free', 'Free drive together']]], ['swx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])], ['sriv', [['none', 'None, just us'], ...Object.entries(LEVELS).map(([k, l]) => [k, l[0]])]]]) $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v)));
+for (const [id, l] of [['sroute', raceList()], ['swx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])], ['sriv', [['none', 'None, just us'], ...Object.entries(LEVELS).map(([k, l]) => [k, l[0]])]]]) $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v)));
 $('splitgo').onclick = () => { sound.start(); showSplit(true); }; $('sx').onclick = () => showSplit(false); $('sgo').onclick = goSplit; $('skey').onclick = () => sit('keys');
 addEventListener('pagehide', () => session?.leave()); document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); calm(); });
 
@@ -427,7 +490,7 @@ function frame(now) {
   if (mode === 'load') return; follow(5); netFrame(now, dt); drawViews(mode === 'pause' && !mp ? 0 : dt); if (mode === 'drive') each(() => hud(dt)); sound.update(players.map(p => p.car), mode === 'drive' && $('big').hidden, wx.wet);
 }
 const hook = { manual: false }; // small handle for automated checks
-if (location.hash === '#test') window.__dmr = { hook, get car() { return car; }, players, sync, use, each, goSplit, padMenu, readPads, padCard, inputs, follow, padMap, get pad() { return [myPad, padUI]; }, get split() { return split; }, get over() { return over; }, get raceT() { return raceT; }, get count() { return count; }, C, W, routes, byId, scenery, renderer, scene, cam, opt, start, menu, autopilot, sim, setGfx, setWeather, visuals(dt) { poseCars(dt); view(dt); }, hud, get mode() { return mode; }, get rivals() { return rivals; }, get prog() { return prog; }, get finish() { return finish; }, get car0() { return mine; }, get mp() { return mp; }, get session() { return session; }, netFrame, netTick, tch, get time() { return time; }, set camMode(v) { camMode = v; }, draw() { drawViews(.016); each(() => { hudT = 0; hud(.1); }); } };
+if (location.hash === '#test') window.__dmr = { hook, routeOf, get plan() { return { pl, pview, pat, picking }; }, get car() { return car; }, players, sync, use, each, goSplit, padMenu, readPads, padCard, inputs, follow, padMap, get pad() { return [myPad, padUI]; }, get split() { return split; }, get over() { return over; }, get raceT() { return raceT; }, get count() { return count; }, C, W, routes, byId, scenery, renderer, scene, cam, opt, start, menu, autopilot, sim, setGfx, setWeather, visuals(dt) { poseCars(dt); view(dt); }, hud, get mode() { return mode; }, get rivals() { return rivals; }, get prog() { return prog; }, get finish() { return finish; }, get car0() { return mine; }, get mp() { return mp; }, get session() { return session; }, netFrame, netTick, tch, get time() { return time; }, set camMode(v) { camMode = v; }, draw() { drawViews(.016); each(() => { hudT = 0; hud(.1); }); } };
 
 opts('specs', Object.entries(SPECS).map(([k, s]) => [k, `${s.name}, ${s.hp} hp`]), 'spec'); opts('paints', PAINTS.map((p, i) => [i, p[0], p[1]]), 'paint', true); opts('weathers', Object.entries(WEATHER).map(([k, w]) => [k, w.n]), 'weather'); opts('levels', Object.entries(LEVELS).map(([k, l]) => [k, l[0]]), 'level'); opts('boxes', [['auto', 'Automatic'], ['manual', 'Manual']], 'box'); opts('gfx', Object.entries(GFX).map(([k, g]) => [k, g.n]), 'gfx');
 $('bye').hidden = location.protocol !== 'game:'; $('bye').onclick = () => window.close();
