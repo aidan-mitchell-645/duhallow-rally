@@ -3,7 +3,7 @@
 import http from 'http'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { randomBytes } from 'crypto'; import { WebSocket, WebSocketServer } from 'ws';
 const here = fileURLToPath(import.meta.url), MAX = 8;
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
-export function serve({ root, port, host, max = 1000 }) { // resolves to { port, close }
+export function serve({ root, port, host, max = 1000 }) { // resolves to { port, close, guests() }: guests is the number of players in the fullest race
   const files = new Map();
   (function scan(d) { for (const n of fs.readdirSync(d)) { const f = path.join(d, n); if (fs.statSync(f).isDirectory()) scan(f); else if (T[path.extname(n)]) { const b = fs.readFileSync(f), k = '/' + path.relative(root, f).split(path.sep).join('/'); files.set(k, { b, z: path.extname(n) === '.woff2' ? null : zlib.gzipSync(b), type: T[path.extname(n)], tag: '"' + b.length.toString(36) + '-' + zlib.crc32(b).toString(36) + '"' }); } } })(root);
   const srv = http.createServer((q, r) => {
@@ -25,10 +25,10 @@ export function serve({ root, port, host, max = 1000 }) { // resolves to { port,
   });
   const beat = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 15000);
   const close = () => { clearInterval(beat); for (const ws of wss.clients) ws.terminate(); wss.close(); srv.close(); srv.closeAllConnections(); };
-  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, host, () => ok({ port: srv.address().port, close })); });
+  return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, host, () => ok({ port: srv.address().port, close, guests: () => { let n = 0; for (const r of rooms.values()) n = Math.max(n, r.size); return n; } })); });
 }
-export const probe = url => new Promise(ok => { // true if a race connection really works through this address
-  const ws = new WebSocket(url, { handshakeTimeout: 7000 }), end = v => { clearTimeout(t); ok(v); ws.terminate(); }, t = setTimeout(() => end(false), 9000);
+export const probe = (url, o = {}) => new Promise(ok => { // true if a race connection really works through this address
+  const ws = new WebSocket(url, { ...o, handshakeTimeout: 7000 }), end = v => { clearTimeout(t); ok(v); ws.terminate(); }, t = setTimeout(() => end(false), 9000);
   ws.on('error', () => end(false)); ws.on('close', () => end(false)); ws.on('open', () => ws.send('{"t":"join","room":"ZZZZZ"}')); ws.on('message', m => { if (String(m).startsWith('{"t":"in"')) end(true); });
 });
 if (process.argv[1] && path.resolve(process.argv[1]) === here) { const s = await serve({ root: process.env.GAME_DIR || path.join(path.dirname(here), '../game'), port: +process.env.PORT || 8080 }); console.log('Duhallow Multipla Rally on port ' + s.port); }

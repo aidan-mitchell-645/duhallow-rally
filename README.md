@@ -11,7 +11,7 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `5b936374fe6eaa559081d4faf5579c47dbcff8c037dd5c2a9a70a069e03071eb`
+SHA-256: `ee2b67deb96883b299cd8b16dda321b6c337bd340b29c14da32ab08775bfa031`
 
 ## Updates
 
