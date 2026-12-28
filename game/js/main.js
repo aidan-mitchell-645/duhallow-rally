@@ -288,8 +288,7 @@ async function getIn(code, create, at) {
 const app = window.dmrHost; let hosted = null, asking = 0;
 const invite = () => (hosted ? hosted.url + '/' : location.origin + location.pathname) + '#join-' + session.code.toLowerCase();
 app?.on(m => {
-  if (m.s === 'tool') { if (asking) netSay(`Getting the connection tool, first time only: ${Math.round(m.f * 100)}%`); }
-  else if (hosted) { if (m.s === 'up') { hosted.url = m.url; drawInvite(); } else if (m.s === 'fail') hosted.fail = m.why; else if (m.s === 'off') hosted.off = true; lobby(); }
+  if (hosted) { if (m.s === 'tool') hosted.tool = m.f; else if (m.s === 'up') { hosted.url = m.url; drawInvite(); } else if (m.s === 'fail') hosted.fail = m.why; else if (m.s === 'off') hosted.off = true; lobby(); }
 });
 async function hostOnline() {
   if (!named()) return; const n = asking = performance.now(); $('mk').disabled = true; netSay('Starting'); const r = await app.start(); if (asking !== n) return; asking = 0; $('mk').disabled = false;
@@ -303,7 +302,8 @@ function hostHint() {
   if (hosted.fail) return hosted.fail; if (hosted.off) return 'The link has stopped working. Stop hosting, then host again to get a new one.';
   if (hosted.drawn) return 'Friends scan this with their phone camera, or open the link in any browser. Keep the game open while they play.';
   const s = Math.floor((performance.now() - hosted.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  return s < 25 ? 'Making your link. The QR code will show here.' : `Waiting for Cloudflare to switch your link on (${t}). It can be quick or take up to 20 minutes. The QR code will show here as soon as it works, so leave the game open.`;
+  const dl = hosted.tool < .995 ? ` Getting the connection tool, first time only: ${Math.round(hosted.tool * 100)}%.` : '';
+  return (s < 25 ? 'Making your link. The QR code will show here.' : `Still working on your link (${t}). The QR code will show here as soon as it works, so leave the game open.`) + dl;
 }
 function unhost() { if (!app) return; if (asking || hosted) app.stop(); asking = 0; hosted = null; $('mk').disabled = false; }
 function quitNet() { session?.leave(); session = null; mp = null; unhost(); $('net').hidden = true; }

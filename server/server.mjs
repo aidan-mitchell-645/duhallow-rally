@@ -1,6 +1,6 @@
 // Game server: serves the game and relays players' positions within a room. Run: npm install && npm start  (PORT, default 8080)
 // The Windows game uses serve() too, for Host online.
-import http from 'http'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { randomBytes } from 'crypto'; import { WebSocketServer } from 'ws';
+import http from 'http'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { randomBytes } from 'crypto'; import { WebSocket, WebSocketServer } from 'ws';
 const here = fileURLToPath(import.meta.url), MAX = 8;
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
 export function serve({ root, port, host, max = 1000 }) { // resolves to { port, close }
@@ -27,4 +27,8 @@ export function serve({ root, port, host, max = 1000 }) { // resolves to { port,
   const close = () => { clearInterval(beat); for (const ws of wss.clients) ws.terminate(); wss.close(); srv.close(); srv.closeAllConnections(); };
   return new Promise((ok, no) => { srv.once('error', no); srv.listen(port, host, () => ok({ port: srv.address().port, close })); });
 }
+export const probe = url => new Promise(ok => { // true if a race connection really works through this address
+  const ws = new WebSocket(url, { handshakeTimeout: 7000 }), end = v => { clearTimeout(t); ok(v); ws.terminate(); }, t = setTimeout(() => end(false), 9000);
+  ws.on('error', () => end(false)); ws.on('close', () => end(false)); ws.on('open', () => ws.send('{"t":"join","room":"ZZZZZ"}')); ws.on('message', m => { if (String(m).startsWith('{"t":"in"')) end(true); });
+});
 if (process.argv[1] && path.resolve(process.argv[1]) === here) { const s = await serve({ root: process.env.GAME_DIR || path.join(path.dirname(here), '../game'), port: +process.env.PORT || 8080 }); console.log('Duhallow Multipla Rally on port ' + s.port); }

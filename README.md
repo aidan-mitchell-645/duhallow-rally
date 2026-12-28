@@ -11,7 +11,7 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `d69e228aa913159dc1f29d1b130524b311811a4e9c7f0ed16e52566953998631`
+SHA-256: `5b936374fe6eaa559081d4faf5579c47dbcff8c037dd5c2a9a70a069e03071eb`
 
 ## Updates
 
@@ -24,7 +24,9 @@ Play solo, split screen with two to four players on one PC, or online with up to
 In the Windows game choose **Play online**, put in your name and choose **Host online**. The game shows a QR code and a link. Friends scan it or open it in any phone or computer browser, with nothing to install. Friends with the Windows game can paste the link there instead.
 
 - Your PC runs the race, so keep the game open. The link is new each time and stops working when you stop hosting.
-- No router or firewall changes are needed. The link goes through Cloudflare's free [quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), which come with no uptime guarantee. Cloudflare can take anything from a few seconds to about 20 minutes to switch a new link on. The QR code appears once the link really works. The first time you host, the game downloads Cloudflare's connection tool (56 MB) and checks it.
+- No accounts, router or firewall changes are needed, so anyone with the Windows game can host. The game asks two free services for a link, Cloudflare [quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) and [localhost.run](https://localhost.run), and uses the first one that works. Neither promises to be up all the time.
+- The QR code appears once the game has made a real race connection through the link. That usually takes seconds but can take minutes.
+- The first time you host, the game downloads Cloudflare's connection tool (56 MB) and checks it. localhost.run works through the ssh program that comes with Windows, and may change the link now and then; the lobby always shows the current one.
 - Anyone with the link can open the game while you are hosting. It gives access to the game only, not to anything else on your PC.
 
 ## The towns

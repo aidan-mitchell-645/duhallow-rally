@@ -33,7 +33,7 @@ Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
 - **Roads or terrain:** `tools/build_world.py` needs `pip install numpy scipy pyproj shapely pillow tifffile imagecodecs`, then `tools/fetch_dem.sh` and `tools/fetch_ms.sh` (large downloads left out of the repository). It takes a while. Run `build_towns.py` and `build_towns.mjs` after it.
 - Anything on a menu must also work from a controller and by touch.
 
-- **Host online** (Windows app): `desktop/host.cjs` runs `server/server.mjs` on 127.0.0.1 and opens a Cloudflare quick tunnel to it. The tunnel program is pinned by version, size and SHA-256 in `TOOL`; to move to a newer one change all four values, with the checksum from the release notes.
+- **Host online** (Windows app): `desktop/host.cjs` runs `server/server.mjs` on 127.0.0.1 and opens a public link to it, through a Cloudflare quick tunnel or localhost.run (over ssh), whichever first passes a real join test. The localhost.run host keys are pinned in `KEYS`. The tunnel program is pinned by version, size and SHA-256 in `TOOL`; to move to a newer one change all four values, with the checksum from the release notes.
 
 ## Check it
 

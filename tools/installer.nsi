@@ -68,6 +68,7 @@ Section "Uninstall"
   RMDir /r "$LOCALAPPDATA\Programs\Duhallow Multipla Rally"
   RMDir /r "$APPDATA\Duhallow Multipla Rally\update"
   RMDir /r "$APPDATA\Duhallow Multipla Rally\tunnel"
+  RMDir /r "$APPDATA\Duhallow Multipla Rally\tunnel-ssh"
   Delete "$SMPROGRAMS\Duhallow Multipla Rally.lnk"
   DeleteRegKey HKCU "${KEY}"
 SectionEnd
