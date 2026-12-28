@@ -21,7 +21,7 @@ This repository is public. Keep names of private people, email addresses, real n
 | `game/js/main.js`, `padnav.js` | Menus, HUD, cameras; controller navigation of every menu |
 | `game/js/net.js`, `server/` | Online play |
 | `game/data/world.js`, `towns.js` | Generated map data. Never edit by hand |
-| `desktop/` | Windows app (Electron) and its updater |
+| `desktop/` | Windows app (Electron): `updater.cjs` updates it, `host.cjs` runs Host online |
 | `tools/` | Map builders, installer, tests |
 
 Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
@@ -32,6 +32,8 @@ Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
 - **Add a vehicle somewhere:** model it in `yard.js`, and add a line to `YARD` in `core.js`.
 - **Roads or terrain:** `tools/build_world.py` needs `pip install numpy scipy pyproj shapely pillow tifffile imagecodecs`, then `tools/fetch_dem.sh` and `tools/fetch_ms.sh` (large downloads left out of the repository). It takes a while. Run `build_towns.py` and `build_towns.mjs` after it.
 - Anything on a menu must also work from a controller and by touch.
+
+- **Host online** (Windows app): `desktop/host.cjs` runs `server/server.mjs` on 127.0.0.1 and opens a Cloudflare quick tunnel to it. The tunnel program is pinned by version, size and SHA-256 in `TOOL`; to move to a newer one change all four values, with the checksum from the release notes.
 
 ## Check it
 
@@ -48,7 +50,7 @@ These use Playwright with Chromium. `tools/tests/mp.mjs` tests online play and n
 
 Pushing code alone changes nothing for players. The installed Windows game reads `latest.json` on `main` when it starts, and updates itself if the version there is higher than its own.
 
-    tools/release.sh 1.2.0          # needs makensis (apt install nsis), takes about 5 minutes
+    tools/release.sh 1.2.0          # needs makensis and 7z (apt install nsis 7zip), takes about 5 minutes
 
 Then commit everything and push to `main`. The installer, `latest.json` and `README.md` must go in the same commit. Choose a version higher than the one in `latest.json`.
 

@@ -8,7 +8,7 @@ import { Route, Rival, NAMES, LEVELS, autopilot } from './race.js';
 import { Sound } from './audio.js';
 import { canvasTex } from './geo.js';
 import * as Nav from './padnav.js';
-import { Session, Remote, newCode, cleanCode, onClaude } from './net.js';
+import { Session, Remote, newCode, cleanCode, readLink, onClaude } from './net.js';
 const { W, P, strokes } = C, $ = id => document.getElementById(id), rad = Math.PI / 180;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('dmr-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('dmr-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const isTouch = matchMedia('(pointer:coarse)').matches;
@@ -279,14 +279,25 @@ let session = null, mp = null, lastSeq = 0, sentAt = 0, startAt = 0; const MW = 
 const netSay = t => { $('netmsg').textContent = t; };
 const meNow = () => ({ n: opt.nick, c: +opt.paint, s: opt.spec });
 function showNet(on) { $('net').hidden = !on; $('netjoin').hidden = !!session; $('lobby').hidden = !session; if (on && !session && !$('nick').value) $('nick').value = opt.nick || ''; if (on) lobby(); }
-async function getIn(code, create) {
-  opt.nick = $('nick').value.trim().slice(0, 16); if (!opt.nick) { netSay('Put in a name first, so the others know who you are.'); $('nick').focus(); return; } store.set('opt', opt); sound.start(); netSay('Connecting'); $('mk').disabled = true;
-  try { session = await Session.open(code, create, { ...meNow(), r: byId[opt.route] ? opt.route : 'free', w: opt.weather }, VALID); lastSeq = 0; session.change = netTick; netSay(''); showNet(true); netTick(); } catch (e) { netSay(e.message); } $('mk').disabled = false;
+const named = () => { opt.nick = $('nick').value.trim().slice(0, 16); if (!opt.nick) { netSay('Put in a name first, so the others know who you are.'); $('nick').focus(); return false; } store.set('opt', opt); sound.start(); return true; };
+async function getIn(code, create, at) {
+  if (!named()) return; netSay('Connecting'); $('mk').disabled = true;
+  try { session = await Session.open(code, create, { ...meNow(), r: byId[opt.route] ? opt.route : 'free', w: opt.weather }, VALID, at); lastSeq = 0; session.change = netTick; netSay(''); showNet(true); netTick(); } catch (e) { netSay(e.message); } $('mk').disabled = false;
 }
-function quitNet() { session?.leave(); session = null; mp = null; $('net').hidden = true; }
+// Hosting from the Windows game: the app runs the server and opens a link to it (desktop/host.cjs)
+const app = window.dmrHost; let hosted = null, asking = 0;
+const invite = () => (hosted ? hosted.url + '/' : location.origin + location.pathname) + '#join-' + session.code.toLowerCase();
+app?.on(m => { if (m.s === 'off') { if (hosted) { hosted.off = true; lobby(); } } else if (asking) netSay(m.s === 'tool' ? `Getting the connection tool, first time only: ${Math.round(m.f * 100)}%` : 'Making a link to your PC'); });
+async function hostOnline() {
+  if (!named()) return; const n = asking = performance.now(); $('mk').disabled = true; netSay('Starting'); const r = await app.start(); if (asking !== n) return; asking = 0; $('mk').disabled = false;
+  if (r.error !== undefined) return netSay(r.error); hosted = r; await getIn(newCode(), true, `ws://127.0.0.1:${r.port}/ws`); if (!session) return unhost(); const { default: qrcode } = await import('../lib/qrcode.js'); if (!session || hosted !== r) return;
+  const q = qrcode(0, 'M'); q.addData(invite()); q.make(); const c = $('lqr'), k = q.getModuleCount(), g = c.getContext('2d'); c.width = c.height = (k + 8) * 6; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); $('llink').textContent = invite(); lobby();
+}
+function unhost() { if (!app) return; if (asking || hosted) app.stop(); asking = 0; hosted = null; $('mk').disabled = false; }
+function quitNet() { session?.leave(); session = null; mp = null; unhost(); $('net').hidden = true; }
 async function toLobby() { const s = session; if (s?.host) s.set({ on: false, go: false }); await menu(); if (session) showNet(true); }
 function lobby() {
-  if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; $('lcopy').hidden = onClaude() || !/^https?:$/.test(location.protocol); $('lhint').textContent = onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
+  if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; $('lcopy').hidden = onClaude() || !hosted && !/^https?:$/.test(location.protocol); $('lhost').hidden = !hosted || !!hosted.off; $('lleave').textContent = hosted ? 'Stop hosting' : 'Leave'; $('lhint').textContent = hosted ? hosted.off ? 'The link has stopped working. Stop hosting, then host again to get a new one.' : 'Friends scan this with their phone camera, or open the link in any browser. Keep the game open while they play.' + (hosted.slow ? ' The link can take a minute to start working.' : '') : app ? 'You are in a friend\'s race.' : onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
   $('lps').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), c = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'); c.style.background = PAINTS[p.paint][1]; n.textContent = p.name + (p.me ? ' (you)' : ''); s.textContent = (i ? '' : 'Host, ') + SPECS[p.spec].name; li.append(c, n, s); return li; }));
   $('lset').hidden = $('lgo').hidden = !h; if (g) { if (document.activeElement !== $('lroute')) $('lroute').value = g.r; if (document.activeElement !== $('lwx')) $('lwx').value = g.w; }
   if (!h && g) netSay(g.on ? 'A race is on. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : byId[g.r].title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
@@ -308,10 +319,12 @@ function netFrame(now, dt) { // publish our car about 15 times a second, play ba
   for (const r of rivals) if (r.play) { r.play(now, dt); r.mesh.root.visible = !r.gone; }
 }
 setInterval(netTick, 500);
-$('online').onclick = () => showNet(true); $('netx').onclick = () => { netSay(''); showNet(false); }; $('mk').onclick = () => { wide(); getIn(newCode(), true); }; $('jf').onsubmit = e => { e.preventDefault(); const c = cleanCode($('code').value); if (c.length !== 5) return netSay('The code is five letters.'); wide(); getIn(c, false); };
+$('online').onclick = () => showNet(true); $('netx').onclick = () => { unhost(); netSay(''); showNet(false); }; $('mk').onclick = () => { if (app) return hostOnline(); wide(); getIn(newCode(), true); }; $('jf').onsubmit = e => { e.preventDefault(); const c = cleanCode($('code').value); if (c.length !== 5) return netSay('The code is five letters.'); wide(); getIn(c, false); };
+if (app) { $('mk').textContent = 'Host online'; $('hostp').hidden = $('jl').hidden = false; $('jf').hidden = true; }
+$('jl').onsubmit = e => { e.preventDefault(); const l = readLink($('link').value); if (!l) return netSay('Paste the whole link your friend sent you.'); getIn(l.code, false, l.url); };
 $('lgo').onclick = () => { const g = session.game; session.set({ seq: g.seq + 1, on: true, go: false, grid: session.players().map(p => p.id) }); netTick(); }; $('lleave').onclick = () => { netSay(''); quitNet(); showNet(true); };
 for (const [id, l] of [['lroute', [...routes.map(r => [r.id, `${r.title}, ${r.km} km`]), ['free', 'Free drive together']]], ['lwx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])]]) { $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v))); $(id).onchange = () => { session?.host && session.set({ r: $('lroute').value, w: $('lwx').value }); $(id).blur(); }; }
-$('lcopy').onclick = async () => { const u = location.origin + location.pathname + '#join-' + session.code.toLowerCase(); try { await navigator.clipboard.writeText(u); netSay('Link copied.'); } catch { netSay(u); } };
+$('lcopy').onclick = async () => { const u = invite(); try { await navigator.clipboard.writeText(u); netSay('Link copied.'); } catch { netSay(u); } };
 
 // ---- split screen: who is playing ----
 let seats = []; const SK = Object.keys(SPECS), rid = () => [...routes.map(r => r.id), 'free'];
@@ -340,7 +353,7 @@ function padScreens() { // main menu, online screens and the screen keyboard: mo
   if (b && net) { if (session) return $('lleave').focus(); return $('netx').click(); }
   if (by) { if (!net) { const l = rid(), n = $('routes').children[(l.indexOf(opt.route) + by + l.length) % l.length]; n.click(); n.scrollIntoView({ block: 'nearest' }); } else if (session?.host) Nav.step(at?.id === 'lwx' ? $('lwx') : $('lroute'), by); }
   if (go) { if (!net) return $('go').click(); if (session?.host) return $('lgo').click(); }
-  if (d) Nav.move(root, d, first); else if (a && at) { if (at.tagName === 'SELECT') Nav.step(at, 1); else if (at.tagName === 'INPUT') Nav.openKeys(at); else { at.click(); if (at.id === 'splitgo') sit(a.index); } }
+  if (d) Nav.move(root, d, first); else if (a && at) { if (at.tagName === 'SELECT') Nav.step(at, 1); else if (at.id === 'link') navigator.clipboard.readText().then(t => { at.value = t.trim().slice(0, 200); }, () => { }); else if (at.tagName === 'INPUT') Nav.openKeys(at); else { at.click(); if (at.id === 'splitgo') sit(a.index); } }
 }
 for (const [id, l] of [['sroute', [...routes.map(r => [r.id, `${r.title}, ${r.km} km`]), ['free', 'Free drive together']]], ['swx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])], ['sriv', [['none', 'None, just us'], ...Object.entries(LEVELS).map(([k, l]) => [k, l[0]])]]]) $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v)));
 $('splitgo').onclick = () => { sound.start(); showSplit(true); }; $('sx').onclick = () => showSplit(false); $('sgo').onclick = goSplit; $('skey').onclick = () => sit('keys');

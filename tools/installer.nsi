@@ -38,9 +38,10 @@ Section
   SetOutPath "$INSTDIR"
   ClearErrors
   File /r /x package.json "dist/Duhallow Multipla Rally/*"
+  SetOutPath "$INSTDIR\resources\app"
+  File /r "dist/Duhallow Multipla Rally/resources/app/server" ; again, because /x also skipped the package.json files in here
   IfErrors 0 +2
   Abort
-  SetOutPath "$INSTDIR\resources\app"
   File "dist/Duhallow Multipla Rally/resources/app/package.json"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -66,6 +67,7 @@ Section "Uninstall"
   ; the folder is fixed (no folder page), so it only ever holds the game
   RMDir /r "$LOCALAPPDATA\Programs\Duhallow Multipla Rally"
   RMDir /r "$APPDATA\Duhallow Multipla Rally\update"
+  RMDir /r "$APPDATA\Duhallow Multipla Rally\tunnel"
   Delete "$SMPROGRAMS\Duhallow Multipla Rally.lnk"
   DeleteRegKey HKCU "${KEY}"
 SectionEnd

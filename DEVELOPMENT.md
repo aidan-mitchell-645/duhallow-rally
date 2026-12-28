@@ -17,6 +17,7 @@ Everything works from one controller: menus, options, online play (with an on-sc
 Up to 8 players, by five-letter code. `game/js/net.js` has two carriers:
 - On claude.ai the page's live room is used. Players must be signed in and invited with Share.
 - Anywhere else it uses `server/server.mjs`, which serves the game and relays positions: `cd server && npm install && npm start`. A `Dockerfile` is included; any host that runs a container with WebSockets and HTTPS will do. Run one instance, since rooms live in memory.
+- The Windows game can host: it runs the same server on the player's PC and opens a temporary public link to it (`desktop/host.cjs`).
 - To point another copy (such as the desktop build) at a server, put its `wss://.../ws` address in the `dmr-server` meta tag in `game/index.html`.
 Free hosting: `render.yaml` sets it up on Render (sleeps after 15 idle minutes, about a minute to wake).
 Each player's own machine decides their position and time, so it suits friends, not prize racing.

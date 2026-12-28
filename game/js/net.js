@@ -8,6 +8,7 @@ const CH = 'BCDFGHJKLMNPQRSTVWXZ';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => CH[b % 20]).join('');
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 export const onClaude = () => typeof window.claude?.use === 'function';
+export const readLink = s => { const m = /^\s*(?:https:\/\/)?([a-z0-9.-]+\.[a-z]+(?::\d+)?)\/?#join-([a-z]{5})\s*$/i.exec(s); return m && { url: `wss://${m[1].toLowerCase()}/ws`, code: m[2].toUpperCase() }; }; // an invite link from someone hosting
 const serverUrl = () => { const m = document.querySelector('meta[name=dmr-server]')?.content.trim(); if (m) return m; return /^https?:$/.test(location.protocol) ? location.origin.replace(/^http/, 'ws') + '/ws' : null; };
 
 async function claudeCarrier(code) {
@@ -34,9 +35,9 @@ function tidy(p, routes, weathers, specs) {
     g: g && (g.r === 'free' || routes.includes(g.r)) && weathers.includes(g.w) ? { seq: num(g.seq, 0, 1e9) | 0, r: g.r, w: g.w, on: g.on === true, go: g.go === true, grid: Array.isArray(g.grid) ? g.grid.filter(x => typeof x === 'string').slice(0, MAX) : [] } : null };
 }
 export class Session {
-  static async open(code, create, me, valid) {
-    const url = serverUrl(); if (!onClaude() && !url) throw new Error('This copy of the game has no game server set up. Play online from the browser version.');
-    const c = onClaude() ? await claudeCarrier(code) : await socketCarrier(code, url), s = new Session(); Object.assign(s, { c, code, valid, lost: null, change() { }, last: null });
+  static async open(code, create, me, valid, at) { // at: a particular server, used by the Windows game
+    const url = at || serverUrl(); if (!onClaude() && !url) throw new Error('This copy of the game has no game server set up. Play online from the browser version.');
+    const c = onClaude() && !at ? await claudeCarrier(code) : await socketCarrier(code, url), s = new Session(); Object.assign(s, { c, code, valid, lost: null, change() { }, last: null });
     c.end = m => { s.lost = m; s.change(); }; let t = 1;
     if (create) c.send({ ...me, t, g: { seq: 0, r: me.r, w: me.w, on: false, go: false, grid: [] }, r: null, w: null });
     else { // join at the back of the queue; whoever is at the front is the host
