@@ -11,7 +11,11 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `c7039335144ad76e6b49d2e2ddda583e2f3816a7ab46facb7118e85488664499`
+SHA-256: `b493aec44c811b319c23bcb611568e013858b30f0f104c3c7e4ff1d3c5532fda`
+
+## Updates
+
+From version 1.1.0 the game keeps itself up to date. Each time it starts it checks this repository. If there is a newer version, it downloads it, checks it against the checksum in `latest.json`, installs it and opens again. You can skip an update and play straight away, and the game works as normal offline. Versions older than 1.1.0 need this installer run once by hand.
 
 Play solo, or split screen with two to four players on one PC. The Windows version has no online play.
 
