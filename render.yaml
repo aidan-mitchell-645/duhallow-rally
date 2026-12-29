@@ -1,4 +1,5 @@
-# Free hosting on Render: New > Blueprint, pick this repository, Apply.
+# The shared game server, free on Render: New > Blueprint, pick this repository, Apply. No card needed.
+# It sleeps after 15 quiet minutes and takes about a minute to wake.
 services:
   - type: web
     name: duhallow-rally
@@ -9,3 +10,10 @@ services:
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /
+    buildFilter: # not for every new Windows installer
+      paths:
+        - server/**
+        - game/**
+    envVars:
+      - key: BIG_FILES_FROM # visitors get the map and other big files here, which saves the free bandwidth
+        value: https://cdn.jsdelivr.net/gh/aidan-mitchell-645/duhallow-rally@main/game/,https://raw.githubusercontent.com/aidan-mitchell-645/duhallow-rally/main/game/

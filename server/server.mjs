@@ -44,4 +44,4 @@ export const probe = (url, o = {}) => new Promise(ok => { // true if a race conn
   const ws = new WebSocket(url, { ...o, handshakeTimeout: 7000 }), end = v => { clearTimeout(t); ok(v); ws.terminate(); }, t = setTimeout(() => end(false), 9000);
   ws.on('error', () => end(false)); ws.on('close', () => end(false)); ws.on('open', () => ws.send(`{"t":"join","room":"${TEST}"}`)); ws.on('message', m => { if (String(m).startsWith('{"t":"in"')) end(true); });
 });
-if (process.argv[1] && path.resolve(process.argv[1]) === here) { const s = await serve({ root: process.env.GAME_DIR || path.join(path.dirname(here), '../game'), port: +process.env.PORT || 8080 }); console.log('Duhallow Multipla Rally on port ' + s.port); }
+if (process.argv[1] && path.resolve(process.argv[1]) === here) { const s = await serve({ root: process.env.GAME_DIR || path.join(path.dirname(here), '../game'), port: +process.env.PORT || 8080, from: process.env.BIG_FILES_FROM?.split(',') || null }); console.log('Duhallow Multipla Rally on port ' + s.port); }
