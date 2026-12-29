@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="dmr-server" content="">
+<meta name="dmr-server" content="wss://duhallow-rally.onrender.com/ws">
 <title>Duhallow Multipla Rally</title>
 <meta name="claude:search" content="A 3D driving and racing game for PC set on the real roads of Duhallow, County Cork, Ireland. Race a Fiat Multipla against five others between Kanturk, Newmarket, Millstreet and Banteer, or roam freely, alone, online with up to seven friends, or split screen with two to four players on controllers. Arcade rally racer, open world, multiplayer, countryside, boreens; keyboard, gamepad or phone touch controls.">
 <link rel="stylesheet" href="style.css"></head><body>
@@ -53,12 +53,10 @@
   <div id="netjoin"><h2>Play online</h2>
     <label>Your name<input id="nick" maxlength="16" autocomplete="off" spellcheck="false"></label>
     <button id="mk">Make a new race</button>
-    <p id="hostp" hidden>Up to seven friends can join from a phone or computer browser, with nothing to install. The link runs through a free service, <a href="https://www.cloudflare.com/website-terms/">Cloudflare</a> or <a href="https://localhost.run">localhost.run</a>, and their terms apply.</p>
-    <form id="jf"><label>Or join with a code<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 letters"></label><button>Join</button></form>
-    <form id="jl" hidden><label>Or join a friend who is hosting<input id="link" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Paste their link"></label><button>Join</button></form>
+    <form id="jf"><label>Or join with a code<input id="code" maxlength="120" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 letters, or a link"></label><button>Join</button></form>
     <claude-share hidden><button type="button">Invite people to the game</button></claude-share>
     <button id="netx">Back</button></div>
-  <div id="lobby" hidden><h2>Race code <b id="lcode"></b></h2><p id="lhint"></p><div id="lhost" hidden><canvas id="lqr" width="10" height="10" role="img" aria-label="QR code of the invite link"></canvas><span id="llink"></span></div><button id="lcopy" type="button">Copy the invite link</button>
+  <div id="lobby" hidden><h2>Race code <b id="lcode"></b></h2><p id="lhint"></p><div id="lhost"><canvas id="lqr" width="10" height="10" role="img" aria-label="QR code of the invite link"></canvas><span id="llink"></span></div><button id="lcopy" type="button">Copy the invite link</button>
     <ul id="lps"></ul>
     <div id="lset"><label>Race<select id="lroute"></select></label><label>Weather<select id="lwx"></select></label></div><button id="lplan" type="button">Make your own race</button>
     <button id="lgo">Start for everyone</button><button id="ljoin" type="button" hidden>Join this race now</button><button id="lleave">Leave</button></div>

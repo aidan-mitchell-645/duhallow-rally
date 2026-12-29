@@ -11,26 +11,20 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `15b6c4f7f6ab5611d4ec06c0c9207b5218c0f9706457948cd3877b1736ea8d11`
+SHA-256: `cc86ab02b3396886ef2b245d089b9a2d0ca33edce73990f0c1c331d2ba57875f`
 
 ## Updates
 
 From version 1.1.0 the game keeps itself up to date. Each time it starts it checks this repository. If there is a newer version, it downloads it, checks it against the checksum in `latest.json`, installs it and opens again. You can skip an update and play straight away, and the game works as normal offline. Versions older than 1.1.0 need this installer run once by hand.
 
-Play solo, split screen with two to four players on one PC, or online with up to seven friends.
+Play solo, split screen with two to four players on one PC, or online with up to seven friends, on Windows, in a browser or on a phone.
 
-## Host online
+## Play online
 
-In the Windows game choose **Play online**, put in your name and choose **Host online**. The game shows a QR code and a link. Friends scan it or open it in any phone or computer browser, with nothing to install. Friends with the Windows game can paste the link there instead.
+Choose **Play online**, put in your name and choose **Make a new race**. The lobby shows a code, a link and a QR code. Friends scan the QR code or open the link in any phone or computer browser, with nothing to install, or put the code into their own Windows game. Anyone can make a race; nobody's PC has to host. You can also play in a browser from the start, at https://duhallow-rally.onrender.com
 
-- Friends' browsers get the map and other big files from the game's public repository, through the free jsDelivr download network or GitHub, so joining doesn't depend on the speed of the link.
-- Your PC runs the race, so keep the game open. The link is new each time and stops working when you stop hosting.
-- No accounts, router or firewall changes are needed, so anyone with the Windows game can host. The game keeps up to two links open at once from two free services, Cloudflare [quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) and [localhost.run](https://localhost.run), and shows the first one that works. If one breaks, players carry on through the other. Neither promises to be up all the time.
-- The QR code appears once the game has made a real race connection through the link. That usually takes seconds but can take minutes.
-- The first time you host, the game downloads Cloudflare's connection tool (56 MB) and checks it. localhost.run works through the ssh program that comes with Windows, and may change the link now and then; the lobby always shows the current one.
-- A player who loses the connection is put back in the race automatically. After a longer break, open the link again and choose **Join this race now**.
-- If hosting gives trouble, `%APPDATA%\Duhallow Multipla Rally\host-log.txt` on the host's PC says what happened to the links and players.
-- Anyone with the link can open the game while you are hosting. It gives access to the game only, not to anything else on your PC.
+- The races run on one small shared server. It sleeps when nobody is playing, so the first person in can wait about a minute.
+- If your connection breaks, the game puts you back in the race by itself. After a longer break, open the link again and choose **Join this race now**.
 
 ## Your own race
 

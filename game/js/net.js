@@ -3,40 +3,41 @@
 import * as C from './core.js';
 export const MAX = 8;
 const num = (v, a, b, d = 0) => typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const nap = ms => new Promise(r => setTimeout(r, ms));
 const CH = 'BCDFGHJKLMNPQRSTVWXZ';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => CH[b % 20]).join('');
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 export const onClaude = () => typeof window.claude?.use === 'function';
-export const readLink = s => { const m = /^\s*(?:https:\/\/)?([a-z0-9.-]+\.[a-z]+(?::\d+)?)\/?#join-([a-z]{5})\s*$/i.exec(s); return m && { url: `wss://${m[1].toLowerCase()}/ws`, code: m[2].toUpperCase() }; }; // an invite link from someone hosting
-const serverUrl = () => { const m = document.querySelector('meta[name=dmr-server]')?.content.trim(); if (m) return m; return /^https?:$/.test(location.protocol) ? location.origin.replace(/^http/, 'ws') + '/ws' : null; };
+export const readCode = s => { const m = /#join-([a-z]{5})\s*$/i.exec(s); return m ? m[1].toUpperCase() : cleanCode(s); }; // from a code or a whole invite link
+// A page that came from a game server plays through it; the Windows game uses the shared one named in index.html
+export const serverUrl = () => /^https?:$/.test(location.protocol) ? location.origin.replace(/^http/, 'ws') + '/ws' : document.querySelector('meta[name=dmr-server]')?.content.trim() || null;
 
 async function claudeCarrier(code) {
-  const room = await Promise.race([window.claude.use('room'), wait(12000)]); if (!room) throw new Error('Online play is not available in this view. Open the game while signed in to Claude; friends need to be invited with Share.');
+  const room = await Promise.race([window.claude.use('room'), nap(12000)]); if (!room) throw new Error('Online play is not available in this view. Open the game while signed in to Claude; friends need to be invited with Share.');
   let r; try { r = await room.join('race-' + code.toLowerCase()); } catch (e) { throw new Error(e?.code === 'not_permitted' || e?.code === 'not_granted' ? 'You need to be invited to this game before you can play online.' : 'Could not get online. Try again in a moment.'); }
   const o = { change() { }, end() { }, peers: () => r.peers().filter(p => p.kind === 'viewer').map(p => ({ id: p.peer, me: p.sameTab, d: p.presence })), send: d => { r.presence(d).catch(() => { }); }, leave: () => { r.leave().catch(() => { }); } };
   r.onPeers(() => o.change(), () => o.end('The connection was lost.')); return o;
 }
-const known = { code: '', urls: [] }; // where the last race can also be reached, as told by its host
-function socketCarrier(code, url) { // keeps the player in the race through breaks in the connection, by any address the host has
-  const urls = [...new Set([url, ...(known.code === code ? known.urls : [])])], all = new Map(); let ws = null, me = null, key = null, mine = {}, news = {}, dirty = false, left = false, heard = 0, spent = 0, tried = 0, turn = 0, timer = 0, on = url; // on: the address in use
-  const learn = l => { if (!Array.isArray(l)) return; const w = l.filter(u => typeof u === 'string' && /^(wss:\/\/[a-z0-9.-]+|ws:\/\/127\.0\.0\.1:\d+)\/ws$/.test(u)).slice(0, 4); if (!w.length) return; urls.splice(0, urls.length, ...new Set([url, ...w])); known.code = code; known.urls = w; };
+function socketCarrier(code, url, wait) { // keeps the player in the race through breaks in the connection; wait() is called if the server is taking its time
+  const all = new Map(); let ws = null, me = null, key = null, mine = {}, news = {}, dirty = false, left = false, heard = 0, spent = 0, tried = 0, timer = 0, spoke = 0;
   const o = { down: false, change() { }, end() { }, peers: () => [...all].map(([id, d]) => ({ id, me: id === me, d })), send: d => { Object.assign(mine, d); Object.assign(news, d); if (me) all.set(me, { ...mine }); dirty = true; }, leave: () => { left = true; clearInterval(tick); clearTimeout(timer); try { ws?.send('{"t":"bye"}'); } catch { /* not connected */ } ws?.close(); } };
   const cut = () => { const w = ws; ws = null; if (w) { w.onopen = w.onmessage = w.onclose = null; try { w.close(); } catch { /* already closed */ } } };
-  const tick = setInterval(() => { if (!me || left) return; if (dirty && ws?.readyState === 1 && !o.down && ws.bufferedAmount < 20000) { ws.send(JSON.stringify({ t: 'p', d: news })); news = {}; dirty = false; } if (!o.down && performance.now() - heard > 11000) { turn = urls.indexOf(on) + 1; broke(); } }, 50); // the host says something every four seconds
+  const tick = setInterval(() => { if (!me || left) return; if (dirty && ws?.readyState === 1 && !o.down && ws.bufferedAmount < 20000) { ws.send(JSON.stringify({ t: 'p', d: news })); news = {}; dirty = false; spoke = performance.now(); } if (!o.down && ws?.readyState === 1 && performance.now() - spoke > 60000) { spoke = performance.now(); ws.send('{"t":"hi"}'); } if (!o.down && performance.now() - heard > 11000) broke(); }, 50); // the host says something every four seconds
   addEventListener('online', () => { if (o.down) { clearTimeout(timer); again(); } });
   function broke() { if (left || o.down) return; cut(); o.down = true; spent = 0; tried = performance.now(); o.change(); again(); }
   function again() { clearTimeout(timer); if (left) return; const n = performance.now(); spent += Math.min(8000, n - tried); tried = n; if (spent > 75000) { // time asleep in a pocket doesn't count
-      left = true; clearInterval(tick); return o.end('The connection was lost.'); } const u = urls[turn++ % urls.length]; dial(u, 6000).then(() => { o.down = false; news = { ...mine }; dirty = true; o.change(); }, () => { timer = setTimeout(again, 700); }); }
+      left = true; clearInterval(tick); return o.end('The connection was lost.'); } dial(url, 6000).then(() => { o.down = false; news = { ...mine }; dirty = true; o.change(); }, () => { timer = setTimeout(again, 700); }); }
   function dial(u, limit) {
     return new Promise((ok, no) => {
-      cut(); let w; try { w = ws = new WebSocket(u); on = u; } catch { return no(new Error('The game server address is not valid.')); } let open = false; const t = setTimeout(() => { if (ws === w) cut(); no(new Error('The game server did not answer.')); }, limit);
+      cut(); let w; try { w = ws = new WebSocket(u); } catch { return no(new Error('The game server address is not valid.')); } let open = false; const t = setTimeout(() => { if (ws === w) cut(); no(new Error('The game server did not answer.')); }, limit);
       w.onopen = () => w.send(JSON.stringify({ t: 'join', room: code, ...(me ? { was: me, key } : {}) }));
-      w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } heard = performance.now(); if (m.t === 'in') { if (me && me !== m.id) all.delete(me); me = m.id; key = m.key; for (const i of [...all.keys()]) if (i !== me && !m.all.some(q => q[0] === i)) all.delete(i); for (const [i, d] of m.all) all.set(i, d); all.set(me, { ...mine }); learn(m.urls); open = true; clearTimeout(t); ok(o); } else if (m.t === 'at') return learn(m.urls); else if (m.t === 'p') all.set(m.id, { ...all.get(m.id), ...m.d }); else if (m.t === 'left') all.delete(m.id); else if (m.t === 'over') { left = true; clearInterval(tick); cut(); o.end('The host has stopped the game.'); return; } else if (m.t === 'full') { clearTimeout(t); cut(); no(new Error('That race is full.')); return; } o.change(); };
-      w.onclose = () => { clearTimeout(t); if (ws !== w) return; ws = null; if (open) { turn = Math.max(0, urls.indexOf(on)); broke(); } else no(new Error('Could not reach the game server.')); };
+      w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } heard = performance.now(); if (m.t === 'in') { if (me && me !== m.id) all.delete(me); me = m.id; key = m.key; for (const i of [...all.keys()]) if (i !== me && !m.all.some(q => q[0] === i)) all.delete(i); for (const [i, d] of m.all) all.set(i, d); all.set(me, { ...mine }); open = true; clearTimeout(t); ok(o); } else if (m.t === 'at') return; else if (m.t === 'p') all.set(m.id, { ...all.get(m.id), ...m.d }); else if (m.t === 'left') all.delete(m.id); else if (m.t === 'over') { left = true; clearInterval(tick); cut(); o.end('The host has stopped the game.'); return; } else if (m.t === 'full') { clearTimeout(t); cut(); no(new Error('That race is full.')); return; } o.change(); };
+      w.onclose = () => { clearTimeout(t); if (ws !== w) return; ws = null; if (open) broke(); else no(new Error('Could not reach the game server.')); };
     });
   }
-  return (async () => { let err; for (const u of [...urls]) try { return await dial(u, 9000); } catch (e) { err = e; if (/full/.test(e.message)) break; } left = true; clearInterval(tick); throw err; })();
+  return (async () => { // the shared server sleeps when nobody is playing, and takes about a minute to wake
+    const t0 = performance.now(), slow = setTimeout(() => wait?.(), 4000); let err; try { do { try { return await dial(url, 20000); } catch (e) { err = e; if (/full|valid/.test(e.message)) break; await nap(1500); } } while (performance.now() - t0 < (/^wss:/.test(url) || location.protocol === 'game:' ? 110000 : 8000)); } finally { clearTimeout(slow); } left = true; clearInterval(tick); throw err;
+  })();
 }
 // What arrives from other players is never trusted: every field is checked and clamped here.
 function tidy(p, routes, weathers, specs) {
@@ -45,13 +46,13 @@ function tidy(p, routes, weathers, specs) {
     g: g && (g.r === 'free' || routes(g.r)) && weathers.includes(g.w) ? { seq: num(g.seq, 0, 1e9) | 0, r: g.r, w: g.w, on: g.on === true, go: g.go === true, at: num(g.at, 0, 1e14), grid: Array.isArray(g.grid) ? g.grid.filter(x => typeof x === 'string').slice(0, MAX) : [] } : null };
 }
 export class Session {
-  static async open(code, create, me, valid, at) { // at: a particular server, used by the Windows game
-    const url = at || serverUrl(); if (!onClaude() && !url) throw new Error('This copy of the game has no game server set up. Play online from the browser version.');
-    const c = onClaude() && !at ? await claudeCarrier(code) : await socketCarrier(code, url), s = new Session(); Object.assign(s, { c, code, valid, lost: null, change() { }, last: null });
+  static async open(code, create, me, valid, wait) {
+    const url = serverUrl(); if (!onClaude() && !url) throw new Error('This copy of the game has no game server set up. Play online from the browser version.');
+    const c = onClaude() ? await claudeCarrier(code) : await socketCarrier(code, url, wait), s = new Session(); Object.assign(s, { c, code, valid, lost: null, change() { }, last: null });
     c.end = m => { s.lost = m; s.change(); }; let t = 1;
     if (create) c.send({ ...me, t, g: { seq: 0, r: me.r, w: me.w, on: false, go: false, grid: [] }, r: null, w: null });
     else { // join at the back of the queue; whoever is at the front is the host
-      let o = []; for (let i = 0; i < 16 && !(o = s.players().filter(p => !p.me)).length; i++) await wait(250);
+      let o = []; for (let i = 0; i < 16 && !(o = s.players().filter(p => !p.me)).length; i++) await nap(250);
       if (!o.length) { c.leave(); throw new Error('No race with that code. Check it with whoever made it.'); } if (o.length >= MAX) { c.leave(); throw new Error('That race is full.'); }
       t = Math.max(...o.map(p => p.t)) + 1; c.send({ ...me, t, r: null, w: null });
     }

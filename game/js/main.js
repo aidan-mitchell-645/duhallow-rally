@@ -9,7 +9,7 @@ import { Sound } from './audio.js';
 import { canvasTex } from './geo.js';
 import * as Nav from './padnav.js';
 import * as Plan from './plan.js';
-import { Session, Remote, newCode, cleanCode, readLink, onClaude } from './net.js';
+import { Session, Remote, newCode, readCode, serverUrl, onClaude } from './net.js';
 const { W, P, strokes } = C, $ = id => document.getElementById(id), rad = Math.PI / 180;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('dmr-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('dmr-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const isTouch = matchMedia('(pointer:coarse)').matches;
@@ -341,40 +341,25 @@ let session = null, mp = null, lastSeq = 0, sentAt = 0, startAt = 0; const MW = 
 const netSay = t => { $('netmsg').textContent = t; };
 const meNow = () => ({ n: opt.nick, c: +opt.paint, s: opt.spec });
 function showNet(on) { $('net').hidden = !on; $('netjoin').hidden = !!session; $('lobby').hidden = !session; if (on && !session && !$('nick').value) $('nick').value = opt.nick || ''; if (on) lobby(); }
+let asking = 0; // counts attempts to get in, so that one given up on is dropped when it finally succeeds
 const named = () => { opt.nick = $('nick').value.trim().slice(0, 16); if (!opt.nick) { netSay('Put in a name first, so the others know who you are.'); $('nick').focus(); return false; } store.set('opt', opt); sound.start(); return true; };
-async function getIn(code, create, at) {
-  if (!named()) return; netSay('Connecting'); $('mk').disabled = true;
-  try { session = await Session.open(code, create, { ...meNow(), r: routeOf(opt.route) ? opt.route : 'free', w: opt.weather }, VALID, at); lastSeq = 0; session.change = netTick; netSay(''); showNet(true); netTick(); } catch (e) { netSay(e.message); } $('mk').disabled = false;
+async function getIn(code, create) {
+  if (!named()) return; const n = ++asking, here = () => asking === n; netSay('Connecting'); $('mk').disabled = true;
+  try { const s = await Session.open(code, create, { ...meNow(), r: routeOf(opt.route) ? opt.route : 'free', w: opt.weather }, VALID, () => { if (here()) netSay('Waking the server. It sleeps when nobody is playing, so this can take about a minute.'); }); if (!here()) return s.leave(); session = s; lastSeq = 0; session.change = netTick; netSay(''); showNet(true); netTick(); } catch (e) { if (!here()) return; netSay(e.message); } $('mk').disabled = false;
 }
-// Hosting from the Windows game: the app runs the server and opens a link to it (desktop/host.cjs)
-const app = window.dmrHost; let hosted = null, asking = 0;
-const invite = () => (hosted ? hosted.url + '/' : location.origin + location.pathname) + '#join-' + session.code.toLowerCase();
-app?.on(m => {
-  if (hosted) { if (m.s === 'tool') hosted.tool = m.f; else if (m.s === 'up') { hosted.url = m.url; drawInvite(); } else if (m.s === 'fail') hosted.fail = m.why; else if (m.s === 'lost') { hosted.url = null; hosted.drawn = false; hosted.again = true; hosted.since = performance.now(); } lobby(); }
-});
-async function hostOnline() {
-  if (!named()) return; const n = asking = performance.now(); $('mk').disabled = true; netSay('Starting'); const r = await app.start(); if (asking !== n) return; asking = 0; $('mk').disabled = false;
-  if (r.error !== undefined) return netSay(r.error); hosted = { since: performance.now() }; await getIn(newCode(), true, `ws://127.0.0.1:${r.port}/ws`); if (!session) return unhost(); drawInvite(); lobby();
-}
+// The invite: a link and QR code that open the browser version, from any copy of the game that plays through a server
+const invite = () => serverUrl().replace(/^ws/, 'http').replace(/\/ws$/, '/') + '#join-' + session.code.toLowerCase(); let drawn = '';
 async function drawInvite() {
-  const { default: qrcode } = await import('../lib/qrcode.js'); if (!session || !hosted?.url) return;
-  const q = qrcode(0, 'M'); q.addData(invite()); q.make(); const c = $('lqr'), k = q.getModuleCount(), g = c.getContext('2d'); c.width = c.height = (k + 8) * 6; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); $('llink').textContent = invite(); hosted.drawn = true; lobby();
+  const t = invite(); if (drawn === t) return; drawn = t; const { default: qrcode } = await import('../lib/qrcode.js'); if (drawn !== t) return;
+  const q = qrcode(0, 'M'); q.addData(t); q.make(); const c = $('lqr'), k = q.getModuleCount(), g = c.getContext('2d'); c.width = c.height = (k + 8) * 6; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); $('llink').textContent = t.replace(/^https?:\/\//, '');
 }
-function hostHint() {
-  if (hosted.fail) return hosted.fail;
-  if (hosted.drawn) return 'Friends scan this with their phone camera, or open the link in any browser. Keep the game open while they play.';
-  const s = Math.floor((performance.now() - hosted.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const dl = hosted.tool < .995 ? ` Getting the connection tool, first time only: ${Math.round(hosted.tool * 100)}%.` : '';
-  return (hosted.again ? `The last link stopped working, so the game is getting a new one (${t}). The QR code will show here.` : s < 25 ? 'Making your link. The QR code will show here.' : `Still working on your link (${t}). The QR code will show here as soon as it works, so leave the game open.`) + dl;
-}
-function unhost() { if (!app) return; if (asking || hosted) app.stop(); asking = 0; hosted = null; $('mk').disabled = false; }
-function quitNet() { session?.leave(); session = null; mp = null; unhost(); $('net').hidden = true; }
+function quitNet() { session?.leave(); session = null; mp = null; $('net').hidden = true; }
 async function toLobby() { const s = session; if (s?.host) s.set({ on: false, go: false }); await menu(); if (session) showNet(true); }
 const racing = g => session.players().filter(p => !p.me && p.ps === g.seq && p.p && p.fin[0] !== g.seq); // still driving in the current race
 const lateOK = g => !!g && g.on && g.go && g.r !== 'free' && ['menu', 'pause'].includes(mode) && racing(g).length > 0;
 $('ljoin').onclick = () => { const g = session?.game; if (!lateOK(g)) return; lastSeq = g.seq; startAt = performance.now(); start(false, g, null, true).catch(console.error); }; // into a race already under way, for whoever dropped out or came late
 function lobby() {
-  if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; const live = !!hosted?.drawn; $('lcopy').hidden = onClaude() || (hosted ? !live : !/^https?:$/.test(location.protocol)); $('lhost').hidden = !live; $('lleave').textContent = hosted ? 'Stop hosting' : 'Leave'; $('lhint').textContent = hosted ? hostHint() : app ? 'You are in a friend\'s race.' : onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
+  if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; const link = !onClaude(); $('lcopy').hidden = $('lhost').hidden = !link; if (link) drawInvite(); $('lhint').textContent = link ? 'Friends scan this with a phone camera, open the link in any browser, or put this code into their own game.' : 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.';
   $('lps').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), c = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'); c.style.background = PAINTS[p.paint][1]; n.textContent = p.name + (p.me ? ' (you)' : ''); s.textContent = (i ? '' : 'Host, ') + SPECS[p.spec].name; li.append(c, n, s); return li; }));
   $('lset').hidden = $('lgo').hidden = $('lplan').hidden = !h; if (g) { if (document.activeElement !== $('lroute')) fillRaces('lroute', g.r); if (document.activeElement !== $('lwx')) $('lwx').value = g.w; }
   $('ljoin').hidden = !lateOK(g); if (session.down) netSay('Reconnecting'); else if (!h && g) netSay(g.on ? lateOK(g) ? 'A race is on. Join now, behind the last car, or wait for the next one.' : 'A race is starting. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : Plan.isCustom(g.r) ? `${routeOf(g.r).a} to ${routeOf(g.r).b}, ${routeOf(g.r).km} km` : routeOf(g.r).title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
@@ -397,9 +382,8 @@ function netFrame(now, dt) { // publish our car about 15 times a second, play ba
   for (const r of rivals) if (r.play) { r.play(now, dt); r.mesh.root.visible = !r.gone; }
 }
 setInterval(netTick, 500);
-$('online').onclick = () => showNet(true); $('netx').onclick = () => { unhost(); netSay(''); showNet(false); }; $('mk').onclick = () => { if (app) return hostOnline(); wide(); getIn(newCode(), true); }; $('jf').onsubmit = e => { e.preventDefault(); const c = cleanCode($('code').value); if (c.length !== 5) return netSay('The code is five letters.'); wide(); getIn(c, false); };
-if (app) { $('mk').textContent = 'Host online'; $('hostp').hidden = $('jl').hidden = false; $('jf').hidden = true; }
-$('jl').onsubmit = e => { e.preventDefault(); const l = readLink($('link').value); if (!l) return netSay('Paste the whole link your friend sent you.'); getIn(l.code, false, l.url); };
+$('online').onclick = () => { showNet(true); /* wake the server while they type */ if (!onClaude() && location.protocol === 'game:') fetch(serverUrl().replace(/^ws/, 'http').replace(/\/ws$/, '/'), { mode: 'no-cors' }).catch(() => { }); };
+$('netx').onclick = () => { asking++; $('mk').disabled = false; netSay(''); showNet(false); }; $('mk').onclick = () => { wide(); getIn(newCode(), true); }; $('jf').onsubmit = e => { e.preventDefault(); const c = readCode($('code').value); if (c.length !== 5) return netSay('The code is five letters.'); wide(); getIn(c, false); };
 $('lgo').onclick = () => { const g = session.game; session.set({ seq: g.seq + 1, on: true, go: false, grid: session.players().map(p => p.id) }); netTick(); }; $('lleave').onclick = () => { netSay(''); quitNet(); showNet(true); };
 for (const [id, l] of [['lroute', raceList()], ['lwx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])]]) { $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v))); $(id).onchange = () => { session?.host && session.set({ r: $('lroute').value, w: $('lwx').value }); $(id).blur(); }; }
 $('lcopy').onclick = async () => { const u = invite(); try { await navigator.clipboard.writeText(u); netSay('Link copied.'); } catch { netSay(u); } };
@@ -433,7 +417,7 @@ function padScreens() { // main menu, online screens and the screen keyboard: mo
   if (by && plan) return planZoom(by > 0 ? .6 : 1.6);
   if (by) { if (!net) { const l = rid(), n = $('routes').children[(l.indexOf(opt.route) + by + l.length) % l.length]; n.click(); n.scrollIntoView({ block: 'nearest' }); } else if (session?.host) Nav.step(at?.id === 'lwx' ? $('lwx') : $('lroute'), by); }
   if (go) { if (!net) return $('go').click(); if (session?.host) return $('lgo').click(); }
-  if (d) Nav.move(root, d, first); else if (a && at) { if (at.tagName === 'SELECT') Nav.step(at, 1); else if (at.id === 'link') navigator.clipboard.readText().then(t => { at.value = t.trim().slice(0, 200); }, () => { }); else if (at.tagName === 'INPUT') Nav.openKeys(at); else { at.click(); if (at.id === 'splitgo') sit(a.index); } }
+  if (d) Nav.move(root, d, first); else if (a && at) { if (at.tagName === 'SELECT') Nav.step(at, 1); else if (at.tagName === 'INPUT') Nav.openKeys(at); else { at.click(); if (at.id === 'splitgo') sit(a.index); } }
 }
 for (const [id, l] of [['sroute', raceList()], ['swx', Object.entries(WEATHER).map(([k, w]) => [k, w.n])], ['sriv', [['none', 'None, just us'], ...Object.entries(LEVELS).map(([k, l]) => [k, l[0]])]]]) $(id).replaceChildren(...l.map(([v, n]) => new Option(n, v)));
 $('splitgo').onclick = () => { sound.start(); showSplit(true); }; $('sx').onclick = () => showSplit(false); $('sgo').onclick = goSplit; $('skey').onclick = () => sit('keys');

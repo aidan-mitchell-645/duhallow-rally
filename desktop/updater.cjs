@@ -28,4 +28,4 @@ function mayTry(file, version) { try { const j = JSON.parse(fs.readFileSync(file
 function noteTry(file, version) { let n = 0; try { const j = JSON.parse(fs.readFileSync(file)); if (j.version === version) n = j.tries; } catch { /* first time */ } fs.writeFileSync(file, JSON.stringify({ version, tries: n + 1 })); }
 const install = f => new Promise((ok, no) => { const p = spawn(f, ['/S'], { detached: true, stdio: 'ignore' }); p.once('error', no); p.once('spawn', () => { p.unref(); ok(); }); });
 
-module.exports = { newer, check, fetchFile, download, mayTry, noteTry, install };
+module.exports = { newer, check, download, mayTry, noteTry, install };

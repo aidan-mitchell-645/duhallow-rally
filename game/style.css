@@ -53,8 +53,8 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;font-weight:700;font-size:
 #net{position:fixed;inset:0;display:grid;place-items:center;background:#0b1d15a6;padding:16px;overflow:auto;z-index:5}
 #net .card>div{display:grid;gap:10px}#net label{display:grid;gap:3px;font-weight:700;font-size:15px}
 #net input,#net select{font:400 18px Overpass,Arial,sans-serif;min-height:46px;border:2px solid var(--ink);border-radius:8px;padding:4px 12px;background:var(--white);color:var(--ink);width:100%}
-#code{text-transform:uppercase}#jf,#jl{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}#jf button,#jl button{padding:0 20px}#jf[hidden],#jl[hidden]{display:none}#hostp{margin:0;font-size:15px}#hostp a{color:inherit}
-#lhost{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}#lhost[hidden]{display:none}#lqr{width:min(190px,34vh);border-radius:8px;image-rendering:pixelated}#llink{font-size:15px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#code{text-transform:uppercase}#jf{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}#jf button{padding:0 20px}
+#lhost{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}#lhost[hidden]{display:none}#lqr{width:min(190px,34vh);border-radius:8px;image-rendering:pixelated}@media(pointer:coarse) and (max-width:950px){#lqr{display:none}#lhost{grid-template-columns:1fr}}#llink{font-size:15px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 #net claude-share button{width:100%}#lcode{color:var(--yellow);letter-spacing:.06em}#lhint,#netmsg{margin:0;font-size:15px}#netmsg:empty{display:none}
 #lps{list-style:none;margin:0;padding:0;background:var(--deep);border-radius:8px}#lps li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:7px 12px}#lps i{width:22px;height:22px;border-radius:50%;border:2px solid #fff}#lps span{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lps small{font-size:14px}
 #lset{display:grid;grid-template-columns:3fr 2fr;gap:8px}#lgo{background:var(--yellow);color:var(--ink)}

@@ -36,10 +36,12 @@ Section
   free:
   ; package.json holds the version, so it goes last: a half-finished update is tried again
   SetOutPath "$INSTDIR"
+  Delete "$INSTDIR\resources\app\host.cjs"
+  Delete "$INSTDIR\resources\app\preload.cjs"
+  RMDir /r "$INSTDIR\resources\app\server"
   ClearErrors
   File /r /x package.json "dist/Duhallow Multipla Rally/*"
   SetOutPath "$INSTDIR\resources\app"
-  File /r "dist/Duhallow Multipla Rally/resources/app/server" ; again, because /x also skipped the package.json files in here
   IfErrors 0 +2
   Abort
   File "dist/Duhallow Multipla Rally/resources/app/package.json"

@@ -22,7 +22,7 @@ This repository is public. Keep names of private people, email addresses, real n
 | `game/js/main.js`, `padnav.js` | Menus, HUD, cameras; controller navigation of every menu |
 | `game/js/net.js`, `server/` | Online play |
 | `game/data/world.js`, `towns.js`, `eircodes.js` | Generated map data. Never edit by hand |
-| `desktop/` | Windows app (Electron): `updater.cjs` updates it, `host.cjs` runs Host online |
+| `desktop/` | Windows app (Electron) and its updater |
 | `tools/` | Map builders, installer, tests |
 
 Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
@@ -35,8 +35,8 @@ Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
 - **More Eircodes:** `tools/fetch_eircodes.sh`, then `tools/build_eircodes.py` (needs pyproj). They come only from OpenStreetMap; don't add any from the licensed Eircode database or from Google.
 - Anything on a menu must also work from a controller and by touch.
 
-- **Joining a host quickly:** `game/js/boot.js` fetches the files listed in `BIG` (`server/server.mjs`) from this repository's `main` branch and checks them against the host's copy. A changed file can take up to 12 hours to reach jsDelivr; until then GitHub or the link is used.
-- **Host online** (Windows app): `desktop/host.cjs` runs `server/server.mjs` on 127.0.0.1 and opens a public link to it, through Cloudflare quick tunnels and localhost.run (over ssh). Each link must pass a real join test, up to two are kept open, and players are told about both (`links` in `server.mjs`), so `net.js` can reconnect through either. A cut-off player's place is held for 45 seconds. `host-log.txt` in the app's data folder records it all. The localhost.run host keys are pinned in `KEYS`. The tunnel program is pinned by version, size and SHA-256 in `TOOL`; to move to a newer one change all four values, with the checksum from the release notes.
+- **Online play:** one shared server on Render, https://duhallow-rally.onrender.com, set up by `render.yaml` and running `server/server.mjs`. A push that changes `server/` or `game/` redeploys it by itself in a few minutes, and interrupts races for a moment. The browser version there is always the latest `main`, so test before pushing. The Windows game finds the server through the `dmr-server` tag in `game/index.html`; keep the messages between `net.js` and the server compatible with the last few Windows versions. The free plan sleeps after 15 quiet minutes and has a monthly limit on traffic.
+- **Quick loading:** `game/js/boot.js` fetches the files listed in `BIG` (`server/server.mjs`) from this repository's `main` branch by way of jsDelivr or GitHub, and checks them against the server's copy.
 
 ## Check it
 
@@ -46,7 +46,7 @@ Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
     node tools/tests/split.mjs 2                                     # split screen, 2 to 4 players
     node tools/tests/phone.mjs port                                  # touch; or land
     node tools/tests/custom.mjs mouse                                # making your own race; also pad, phone, split, net
-    node tools/tests/drops.mjs cut                                   # connection breaks in a race; also freeze, move, gone, late
+    node tools/tests/drops.mjs cut                                   # connection breaks in a race; also freeze, gone, late
     node tools/tests/join.mjs public                                 # loading time through a slow hosting link; also slow, link, bad, before
     node tools/tests/ram.mjs                                         # placed objects are solid
 
