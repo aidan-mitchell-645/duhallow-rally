@@ -11,7 +11,7 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `98d17506bf0c9c80b208e7993695931bffb501dc6664ff6d064477d3314e2b07`
+SHA-256: `5c6f96efb6ca16afd636aeda95563042223ba9df5855d51d7f8eb0eb55f97495`
 
 ## Updates
 
@@ -50,12 +50,13 @@ Connect the controllers and press any button on each. In the menu choose **Split
 | C | Camera |
 | M | Map (in free drive, click to go there) |
 | H | Horn |
+| F | The scan, to salute other drivers |
 | Q / E | Change gear (manual) |
 | Esc | Pause |
 
 The whole game can be played from a controller. Press any button to wake it. In the menus: D-pad or left stick to move, A to choose, B to go back, bumpers to change race, Start to start the race. Typing a name or race code opens an on-screen keyboard.
 
-Driving: triggers for go and brake, left stick to steer, A handbrake, B back on the road, X horn, Y camera, bumpers for gears, View for the map, Start to pause. In free drive, move the ring on the map with the left stick and press A to go there.
+Driving: triggers for go and brake, left stick to steer, A handbrake, B back on the road, X horn, D-pad up to scan, Y camera, bumpers for gears, View for the map, Start to pause. In free drive, move the ring on the map with the left stick and press A to go there.
 
 ## Changing the game
 

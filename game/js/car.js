@@ -87,6 +87,19 @@ function wells(s) { s.vertexShader = s.vertexShader.replace('#include <common>',
 const plate = canvasTex(256, 56, (g, w, h) => { g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b3f94'; g.fillRect(0, 0, 30, h); g.fillStyle = '#fff'; g.font = '700 15px Arial'; g.textAlign = 'center'; g.fillText('IRL', 15, 46); g.fillStyle = '#111'; g.font = '700 42px Arial'; g.fillText('99-C-1998', 142, 43); }, false);
 const roundel = n => canvasTex(128, 128, g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#111'; g.stroke(); g.fillStyle = '#111'; g.font = '900 84px Overpass,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 64, 70); }, false);
 
+// The scan: the driver's arm out of the window, flat palm forward, swept from side to side. Made the first time anyone does it.
+let armG = null; const SCAN = 1.9; // seconds
+export function makeArm() { // stands on its elbow, reaching up; act(t) poses it, t in seconds
+  if (!armG) {
+    const arm = new Geo(), hand = new Geo(), SK = rgb('#e3ab8c'), SL = rgb('#23407f'), CU = rgb('#f2f2ee'), rod = (g, r0, r1, l, y, c) => g.add(new THREE.CylinderGeometry(r1, r0, l, 12), M(0, y, 0), c), ball = new THREE.SphereGeometry(1, 12, 9);
+    arm.add(ball, M(0, 0, 0, .062, .062, .062), SL); rod(arm, .06, .05, .2, .1, SL); arm.add(new THREE.CylinderGeometry(.053, .053, .03, 12), M(0, .2, 0), CU); rod(arm, .04, .031, .14, .27, SK); arm.add(new THREE.CylinderGeometry(.06, .068, .34, 12), M(.16, -.03, -.02, 1, 1, 1, 0, 0, Math.PI / 2 - .2), SL); // forearm, and the upper arm back in through the window
+    hand.add(ball, M(0, .05, 0, .05, .06, .02), SK); hand.box(0, .065, 0, .088, .08, .026, SK); for (const [x, l] of [[-.034, .072], [-.0115, .088], [.0115, .083], [.034, .064]]) { hand.add(new THREE.CylinderGeometry(.0095, .0112, l, 8), M(x, .1 + l / 2, 0), SK); hand.add(ball, M(x, .1 + l, 0, .0095, .0095, .0095), SK); } hand.add(new THREE.CylinderGeometry(.0105, .0135, .07, 8), M(.062, .068, .002, 1, 1, 1, 0, 0, -.75), SK);
+    armG = { arm: arm.build(), hand: hand.build(), m: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) };
+  }
+  const root = new THREE.Group(), wrist = new THREE.Group(), a = new THREE.Mesh(armG.arm, armG.m), h = new THREE.Mesh(armG.hand, armG.m); a.castShadow = h.castShadow = true; wrist.position.y = .335; wrist.add(h); root.add(a, wrist);
+  return { root, act(t) { const up = Math.min(1, t / .22, (SCAN - t) / .22), e = up * up * (3 - 2 * up), s = Math.sin((t - .2) * 11.5) * Math.max(0, Math.min(1, (t - .15) * 6, (SCAN - .15 - t) * 6)); root.rotation.set((1 - e) * 1.5, s * .25, s * .16); wrist.rotation.set(-.12, s * .35, s * .62); root.visible = t > 0 && t < SCAN; } };
+}
+
 export function makeCar({ color = '#e8c21c', race = true, num = 6 } = {}) {
   const p = parts(race), root = new THREE.Group(), hull = new THREE.Group(); root.add(hull);
   const pm = new THREE.MeshPhongMaterial({ color, specular: 0x8a8a8a, shininess: 70 }); pm.onBeforeCompile = wells; const brake = new THREE.MeshPhongMaterial({ vertexColors: true, emissive: 0x330000, shininess: 80 });
@@ -95,7 +108,10 @@ export function makeCar({ color = '#e8c21c', race = true, num = 6 } = {}) {
   const pl = (z, y, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.52, .115), new THREE.MeshLambertMaterial({ map: plate })); m.position.set(0, y, z); m.rotation.y = ry; hull.add(m); }; pl(2.035, .385, 0); pl(-2.035, .5, Math.PI);
   if (race) { const t = roundel(num); for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(.2, 24), new THREE.MeshLambertMaterial({ map: t, transparent: true })); m.position.set(s * .95, .8, -.6); m.rotation.y = s * Math.PI / 2; m.position.y = .82; hull.add(m); } }
   const wheels = [[TRK, AX], [-TRK, AX], [TRK, -AX], [-TRK, -AX]].map(([x, z]) => { const h = new THREE.Group(), w = new THREE.Mesh(p.wheel, mk.tyre); h.position.set(x + Math.sign(x) * .055, WR, z); w.castShadow = true; h.add(w); root.add(h); return { h, w }; });
+  let arm = null, st = SCAN;
   return { root, hull, wheels, paint: pm, brake, spin: 0,
+    scan(wait = 0) { if (st < SCAN) return false; st = -wait; if (!arm) { arm = makeArm(); arm.root.position.set(-1.22, 1.14, .4); arm.root.scale.setScalar(2); hull.add(arm.root); } arm.act(st); return true; }, // driven from the right, as in Ireland
+    tick(dt) { if (st < SCAN) { st += dt; arm.act(st); } }, get scanning() { return st > 0 && st < SCAN ? st : 0; },
     // roll/pitch are body lean on the springs, on top of the road's own tilt
     pose(v) {
       root.position.set(v.x, v.y, v.z); root.rotation.set(v.pitch || 0, v.yaw, v.roll || 0, 'YXZ'); hull.rotation.set(v.leanP || 0, 0, v.leanR || 0); hull.position.y = v.heave || 0;

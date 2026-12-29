@@ -48,6 +48,7 @@ Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
     node tools/tests/custom.mjs mouse                                # making your own race; also pad, phone, split, net, free, freepad, freenet
     node tools/tests/drops.mjs cut                                   # connection breaks in a race; also freeze, gone, late
     node tools/tests/join.mjs public                                 # loading time through a slow hosting link; also slow, link, bad, before
+    node tools/tests/scan.mjs look                                   # the scan (hand salute); also keys, net
     node tools/tests/ram.mjs                                         # placed objects are solid
 
 These use Playwright with Chromium. `tools/tests/mp.mjs` and `custom.mjs net` test online play and need the server running (`cd server && npm ci && PORT=8091 npm start`). Always look at a picture of what you changed.

@@ -2,7 +2,7 @@ import * as THREE from '../lib/three.module.min.js';
 import * as C from './core.js';
 import { Scenery } from './scenery.js';
 import { setNight } from './towns.js';
-import { makeCar, PAINTS } from './car.js';
+import { makeCar, makeArm, PAINTS } from './car.js';
 import { Car, SPECS, bump } from './physics.js';
 import { Route, Rival, NAMES, LEVELS, autopilot } from './race.js';
 import { Sound } from './audio.js';
@@ -101,14 +101,14 @@ function readPads() { let l = []; try { l = [...(navigator.getGamepads?.() || []
 const anyHit = i => pads.find(g => padHits[g.index]?.[i]), myGp = () => pads.find(g => g.index === myPad) || pads[0];
 function padLook(on) { // highlight and button names appear once a controller is used, and go when the mouse is
   padUI = on; document.body.classList.toggle('padon', on); if (!on) return; const n = Nav.names(myGp()), put = (id, l) => $(id).replaceChildren(...l.flatMap(([k, t], i) => { const b = document.createElement('b'); b.textContent = k; return [i ? ', ' : '', b, ' ' + t]; }), '.');
-  put('pkeys', [['D-pad or left stick', 'move'], [n.a, 'choose'], [n.lb + ' / ' + n.rb, 'change race'], [n.start, 'start']]); $('pkeys').append(' Driving: '); const d = document.createElement('span'); d.id = 'pdrive'; $('pkeys').append(d); put('pdrive', [[n.rt, 'go'], [n.lt, 'brake'], ['left stick', 'steer'], [n.a, 'handbrake'], [n.b, 'back on the road'], [n.y, 'camera'], [n.x, 'horn'], [n.view, 'map'], [n.start, 'pause']]);
+  put('pkeys', [['D-pad or left stick', 'move'], [n.a, 'choose'], [n.lb + ' / ' + n.rb, 'change race'], [n.start, 'start']]); $('pkeys').append(' Driving: '); const d = document.createElement('span'); d.id = 'pdrive'; $('pkeys').append(d); put('pdrive', [[n.rt, 'go'], [n.lt, 'brake'], ['left stick', 'steer'], [n.a, 'handbrake'], [n.b, 'back on the road'], [n.y, 'camera'], [n.x, 'horn'], ['D-pad up', 'scan'], [n.view, 'map'], [n.start, 'pause']]);
   put('stip', [['D-pad', 'paint and car'], [n.lb + ' / ' + n.rb, 'race'], [n.y, 'weather'], [n.x, 'rivals'], [n.view, 'keyboard player'], [n.b, 'leave'], [n.start, 'go']]); put('osktip', [[n.a, 'type'], [n.x, 'delete'], [n.start, 'done']]);
 }
 for (const e of ['pointerdown', 'pointermove']) addEventListener(e, v => { if (padUI && (e === 'pointerdown' || Math.hypot(v.movementX, v.movementY) > 3)) padLook(false); });
 
 function padInto(o, g) { // Xbox names: A handbrake, B reset, X horn, Y view, bumpers gears, triggers pedals
   const b = i => g.buttons[i]?.value || 0, hit = i => padHits[g.index]?.[i], x = g.axes[0] || 0; if (Math.abs(x) > .09) { o.steer = -Math.sign(x) * Math.pow((Math.abs(x) - .09) / .91, 1.5); o.analog = true; } else if (b(14) || b(15)) o.steer = (b(14) > .5) - (b(15) > .5);
-  o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand = o.hand || b(0) > .5; o.up = o.up || hit(5); o.down = o.down || hit(4); if (hit(9)) hot('Escape'); if (hit(3)) hot('KeyC'); if (hit(1)) hot('KeyR'); if (hit(8)) hot('KeyM'); if (hit(2)) hot('KeyH');
+  o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand = o.hand || b(0) > .5; o.up = o.up || hit(5); o.down = o.down || hit(4); if (hit(9)) hot('Escape'); if (hit(3)) hot('KeyC'); if (hit(1)) hot('KeyR'); if (hit(8)) hot('KeyM'); if (hit(2)) hot('KeyH'); if (hit(12)) hot('KeyF');
 }
 // ---- touch: a sliding thumb steers, buttons for the pedals ----
 const tch = { on: false, steer: 0, gas: 0, brake: 0, hand: 0 };
@@ -154,8 +154,14 @@ function padMap(dt) { // the big map: steer the ring with the stick or D-pad, th
 const clampTo = (v, m) => Math.max(10, Math.min(m - 10, v));
 function hot(c) {
   if (c === 'Escape') { if (!$('plan').hidden) return showPlan(false); if (!$('big').hidden) return showBig(false); if (mode === 'drive') pause(true); else if (mode === 'pause' && !ended() && !lost) pause(false); else if (!$('split').hidden) showSplit(false); }
-  if (mode !== 'drive') return; if (c === 'KeyC') camMode = (camMode + 1) % 4; if (c === 'KeyM' && !split) showBig($('big').hidden); if (c === 'KeyR') recover(); if (c === 'KeyH') sound.tone([415, 523], .45, .1, 'sawtooth');
+  if (mode !== 'drive') return; if (c === 'KeyC') camMode = (camMode + 1) % 4; if (c === 'KeyM' && !split) showBig($('big').hidden); if (c === 'KeyR') recover(); if (c === 'KeyH') sound.tone([415, 523], .45, .1, 'sawtooth'); if (c === 'KeyF') scan();
 }
+let scans = 0; const seenScan = new Map(); // how many scans each online player has done
+function scan() { // salute the other drivers; those close by return it
+  if (!mine.scan()) return; if (mp && session) session.send({ h: ++scans });
+  for (const r of rivals) if (!r.play && !r.gone && Math.hypot(r.x - car.x, r.z - car.z) < 35) r.mesh.scan(.5 + Math.random() * .8);
+}
+const ownArm = makeArm(); ownArm.act(0); scene.add(ownArm.root); // seen from the driver's seat
 function recover() { // back onto the route, or the nearest road when roaming
   let p; if (route) { const q = route.at(Math.max(2, best - 3)); p = [q.x, q.z, q.yaw]; if (!count && !finish) { time += 2; if (mp) mp.t0 -= 2000; } } else p = roadNear(car.x, car.z, car.yaw); car.reset(...p); if (route) prog = best; offT = 0; snap = true;
 }
@@ -379,7 +385,7 @@ function netTick() { // reacts to what the host says; safe to call at any time
   if (mp && mp.up && !mp.went && !g.on && g.seq === mp.seq && mode === 'drive') { toLobby(); return; }
   if (mp && mp.up && !mp.went && g.go && g.seq === mp.seq) { mp.went = true; msgT = 0; $('msg').textContent = ''; }
   if (mp) { for (const r of [...rivals]) if (!ps.some(p => p.id === r.id)) { scene.remove(r.mesh.root); rivals.splice(rivals.indexOf(r), 1); } const now = performance.now();
-    for (const p of ps) if (!p.me && p.p && p.ps === mp.seq) { let r = rivals.find(q => q.id === p.id); if (!r) { r = new Remote(p); r.mesh = makeCar({ color: PAINTS[p.paint][1], race: p.spec === 'race', num: (ps.indexOf(p) + 1) * 11 }); r.mesh.root.add(r.mesh.tag = tag(p.name)); scene.add(r.mesh.root); rivals.push(r); } r.hear(p, now); r.done = p.fin[0] === mp.seq ? p.fin[1] : 0; } if (finish) results(); }
+    for (const p of ps) if (!p.me && p.p && p.ps === mp.seq) { let r = rivals.find(q => q.id === p.id); if (!r) { r = new Remote(p); r.mesh = makeCar({ color: PAINTS[p.paint][1], race: p.spec === 'race', num: (ps.indexOf(p) + 1) * 11 }); r.mesh.root.add(r.mesh.tag = tag(p.name)); scene.add(r.mesh.root); rivals.push(r); } if (p.h !== (seenScan.get(p.id) ?? p.h)) r.mesh.scan(); seenScan.set(p.id, p.h); r.hear(p, now); r.done = p.fin[0] === mp.seq ? p.fin[1] : 0; } if (finish) results(); }
 }
 function tag(t) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, fog: false, map: canvasTex(512, 96, (g, w, h) => { g.font = '700 58px Overpass,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = '#121512'; g.strokeText(t, w / 2, h / 2); g.fillStyle = '#fff'; g.fillText(t, w / 2, h / 2); }, false) })); m.position.y = 2.25; m.scale.set(3.2, .6, 1); return m; }
 function netFrame(now, dt) { // publish our car about 15 times a second, play back everyone else's
@@ -454,12 +460,13 @@ function sim(inp) { // inp: one player's controls, or a list with everyone's
 }
 const all = { *[Symbol.iterator]() { for (const p of players) if (!split || !p.finish) yield p.me; for (const r of rivals) if (!r.gone) yield r; } };
 function poseCars(dt) {
-  each(() => { mine.pose({ x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll, leanP: car.leanP, leanR: car.leanR, heave: car.heave, steer: car.steer, dist: car.fwd * dt, brake: car.brake && mode === 'drive', lights: wx.wet || beam.intensity }); puff(dt); });
-  for (const r of rivals) r.mesh.pose({ ...r, roll: 0, dist: r.v * dt, lights: wx.wet || beam.intensity });
+  each(() => { mine.pose({ x: car.x, y: car.y, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll, leanP: car.leanP, leanR: car.leanR, heave: car.heave, steer: car.steer, dist: car.fwd * dt, brake: car.brake && mode === 'drive', lights: wx.wet || beam.intensity }); mine.tick(dt); puff(dt); });
+  for (const r of rivals) { r.mesh.pose({ ...r, roll: 0, dist: r.v * dt, lights: wx.wet || beam.intensity }); r.mesh.tick(dt); }
 }
+const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI); // cars face +z, cameras -z
 function view(dt) { // aim camera, sun, headlights and rain for the player being drawn
   for (const q of players) { const own = q === cur; (own ? mine : q.mine).hull.visible = !own || camMode !== 3 || mode === 'menu'; }
-  camera(dt); if (shake > .01) { cam.position.x += (Math.random() - .5) * shake * .3; cam.position.y += (Math.random() - .5) * shake * .3; shake *= Math.exp(-dt * 7); }
+  camera(dt); const st = camMode > 1 && mode !== 'menu' && mine.scanning; ownArm.act(st || 0); if (st) { ownArm.root.position.set(.3, -.42, -.62).applyQuaternion(cam.quaternion).add(cam.position); ownArm.root.quaternion.premultiply(cam.quaternion.clone().multiply(TURN)); } if (shake > .01) { cam.position.x += (Math.random() - .5) * shake * .3; cam.position.y += (Math.random() - .5) * shake * .3; shake *= Math.exp(-dt * 7); }
   const near = (m, on) => { const e = m.root.position.distanceTo(cam.position); m.root.visible = on && !(camMode < 2 && mode !== 'menu' && e < 5); if (m.tag) { const k = Math.min(1, e / 16); m.tag.visible = m !== mine; m.tag.scale.set(3.2 * k, .6 * k, 1); } }; // don't look out from inside a car close behind, and keep close names small
   for (const q of players) if (q.mine) near(q === cur ? mine : q.mine, true); for (const q of rivals) near(q.mesh, !q.gone);
   sky.position.copy(cam.position); sky.material.uniforms.t.value = clock; const d = sky.material.uniforms.dir.value; const fx = car.x + Math.sin(car.yaw) * 22, fz = car.z + Math.cos(car.yaw) * 22; sun.target.position.set(Math.round(fx / 2) * 2, car.y, Math.round(fz / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(d, 200); const sc = sun.shadow.camera; if (sc.right !== 60) { sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.updateProjectionMatrix(); }
