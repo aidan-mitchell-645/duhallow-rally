@@ -3,7 +3,7 @@ const vis = e => !e.disabled && !e.closest('[hidden]') && e.getClientRects().len
 const list = root => [...root.querySelectorAll('button,select,input')].filter(e => vis(e) && !e.closest('#credit'));
 
 // Directions from the D-pad or left stick of any pad; held directions repeat.
-let held = '', since = 0, fired = 0;
+let held = '', since = 0, fired = 0, frames = 0;
 export function direction(pads, now = performance.now()) {
   let x = 0, y = 0;
   for (const g of pads) {
@@ -12,8 +12,8 @@ export function direction(pads, now = performance.now()) {
     if (!u && !v) { const a = g.axes[0] || 0, c = g.axes[1] || 0; if (Math.hypot(a, c) > .55) Math.abs(a) > Math.abs(c) ? u = Math.sign(a) : v = Math.sign(c); }
     if (u || v) { x = u; y = v; break; }
   }
-  if (x && y) x = 0; const k = x || y ? x + ',' + y : ''; if (k !== held) { held = k; since = fired = now; return k ? [x, y] : null; }
-  if (!k || now - since < 380 || now - fired < 110) return null; fired = now; return [x, y];
+  if (x && y) x = 0; const k = x || y ? x + ',' + y : ''; if (k !== held) { held = k; frames = 0; since = fired = now; return k ? [x, y] : null; }
+  if (!k || ++frames < 5 || now - since < 380 || now - fired < 110) return null; fired = now; return [x, y];
 }
 
 // Moves the highlight to the nearest control that way. Lists of choices are entered at the chosen one.

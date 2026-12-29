@@ -171,7 +171,7 @@ function banner(d, big, small, chk) { // gantry across the road
 const clearRivals = () => { quadT = 0; $('quad').base = null; for (const b of banners) scene.remove(b); banners = []; for (const r of rivals) { scene.remove(r.mesh.root); } rivals = []; };
 function newMine() { if (mine) scene.remove(mine.root); const sp = split ? cur.spec : opt.spec; mine = makeCar({ color: PAINTS[split ? cur.paint : opt.paint][1], race: sp === 'race', num: split ? cur.i + 1 : 6 }); if (split) { mine.tag = tag('Player ' + (cur.i + 1)); mine.root.add(mine.tag); } scene.add(mine.root); car.s = SPECS[sp]; }
 async function loadArea(x, z, msg) { mode = 'load'; $('load').hidden = false; $('loadmsg').textContent = msg; const n = (2 * scenery.R + 1) ** 2; for (let left = 1; left || scenery.farMissing;) { left = scenery.update(x, z, 60); $('loadbar').style.width = Math.round(100 - left / n * 92) + '%'; await new Promise(r => setTimeout(r)); } $('load').hidden = true; }
-async function start(free, g = null, who = null) {
+async function start(free, g = null, who = null, late = false) {
   mode = 'load'; setPlayers(who); lost = null; over = false; raceT = endAt = 0; sound.start(); store.set('opt', opt); showMenu(false); $('net').hidden = $('split').hidden = true; $('pause').hidden = true; $('big').hidden = true; calm(); mp = g ? { seq: g.seq, up: false, went: false, t0: 0 } : null; clearRivals(); setWeather(g ? g.w : opt.weather); each(() => { newMine(); finish = 0; time = 0; best = prog = 0; msgT = 0; note = null; h.msg.textContent = ''; car.auto = opt.box === 'auto'; });
   if (free) { route = null; const k = W.poi.find(p => p.n === 'Kanturk' && p.k === 'town'), p = roadNear(k.x, k.z); if (g) { const n = Math.max(0, session.players().findIndex(q => q.me)) * 9, a = p[2]; p[0] -= Math.sin(a) * n; p[1] -= Math.cos(a) * n; const q = roadNear(p[0], p[1], a); p.splice(0, 3, ...q); } await loadArea(p[0], p[1], 'Heading for Kanturk'); count = 0; each((q, i) => { car.reset(...(i ? roadNear(p[0] - Math.sin(p[2]) * 9 * i, p[1] - Math.cos(p[2]) * 9 * i, p[2]) : p)); say('Off you go', split ? '' : padUI ? `Press ${Nav.names(myGp()).view} for the map, where you can jump anywhere` : tch.on ? 'Open the map and tap anywhere to jump there' : 'Press M for the map and click anywhere to jump there', 4); }); }
   else {
@@ -179,10 +179,11 @@ async function start(free, g = null, who = null) {
     const nr = g || (split && opt.srivals === 'none') ? 0 : 6 - players.length, used = split ? players.map(p => p.paint) : [+opt.paint], free8 = PAINTS.map((_, i) => (used[0] + i) % PAINTS.length).filter(i => !used.includes(i)), lvl = split ? opt.srivals : opt.level, rsp = split ? players[0].spec : opt.spec;
     NAMES.slice(0, nr).forEach((_, n) => { const r = new Rival(route, n, NAMES[n], lvl, SPECS[rsp], wx.wet); r.place(s0 - n * 9.5); r.mesh = makeCar({ color: PAINTS[free8[n % free8.length]][1], race: rsp === 'race', num: [7, 11, 23, 42, 99][n] }); scene.add(r.mesh.root); rivals.push(r); });
     const n = g ? Math.max(0, g.grid.indexOf(session.players().find(q => q.me)?.id)) : 0, sg = g ? s0 - 2 - n * 7.5 : s0 - 47.5, q = route.at(sg), sd = g && n % 2 ? -.9 : .9; car.reset(q.x + Math.cos(q.yaw) * sd, q.z - Math.sin(q.yaw) * sd, q.yaw); prog = best = sg; count = 3.999;
+    if (late) { const l = racing(g).map(p => p.p[7]), at = l.length ? Math.max(sg, Math.min(route.end - 200, Math.min(...l) - 25)) : sg, q = route.at(at); if (at > sg + 200) await loadArea(q.x, q.z, 'Catching up'); car.reset(q.x + Math.cos(q.yaw) * .9, q.z - Math.sin(q.yaw) * .9, q.yaw); prog = best = at; count = 0; }
     if (split) each((p, i) => { const n = nr + i, d = s0 - n * 9.5, q = route.at(d), sd = n % 2 ? -.9 : .9; car.reset(q.x + Math.cos(q.yaw) * sd, q.z - Math.sin(q.yaw) * sd, q.yaw); prog = best = d; });
     banner(s0 + 4, 'TÚS', route.a + ' to ' + route.b, false); banner(route.end, 'CRÍOCH', route.b, true);
   }
-  each(p => { h.root.hidden = false; h.race.hidden = !route; snap = true; }); $('touch').hidden = !tch.on || !!split; $('tshift').hidden = car.auto; mode = 'drive'; if (mp) { mp.up = true; if (free) mp.went = true; else say('Waiting', 'for the others to load', 60); netTick(); }
+  each(p => { h.root.hidden = false; h.race.hidden = !route; snap = true; }); $('touch').hidden = !tch.on || !!split; $('tshift').hidden = car.auto; mode = 'drive'; if (mp) { mp.up = true; if (free) mp.went = true; else if (late) { mp.went = true; mp.t0 = performance.now() - Math.max(0, Math.min(36e5, Date.now() - g.at)); say('Go on!', '', 1.5); } else say('Waiting', 'for the others to load', 60); netTick(); }
 }
 function say(t, sub = '', secs = 2) { const m = h.msg; m.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; m.append(s); } msgT = secs; }
 const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
@@ -369,18 +370,22 @@ function hostHint() {
 function unhost() { if (!app) return; if (asking || hosted) app.stop(); asking = 0; hosted = null; $('mk').disabled = false; }
 function quitNet() { session?.leave(); session = null; mp = null; unhost(); $('net').hidden = true; }
 async function toLobby() { const s = session; if (s?.host) s.set({ on: false, go: false }); await menu(); if (session) showNet(true); }
+const racing = g => session.players().filter(p => !p.me && p.ps === g.seq && p.p && p.fin[0] !== g.seq); // still driving in the current race
+const lateOK = g => !!g && g.on && g.go && g.r !== 'free' && ['menu', 'pause'].includes(mode) && racing(g).length > 0;
+$('ljoin').onclick = () => { const g = session?.game; if (!lateOK(g)) return; lastSeq = g.seq; startAt = performance.now(); start(false, g, null, true).catch(console.error); }; // into a race already under way, for whoever dropped out or came late
 function lobby() {
   if (!session || $('net').hidden) return; const ps = session.players(), g = session.game, h = session.host; $('lcode').textContent = session.code; const live = !!hosted?.drawn; $('lcopy').hidden = onClaude() || (hosted ? !live : !/^https?:$/.test(location.protocol)); $('lhost').hidden = !live; $('lleave').textContent = hosted ? 'Stop hosting' : 'Leave'; $('lhint').textContent = hosted ? hostHint() : app ? 'You are in a friend\'s race.' : onClaude() ? 'Friends open the same game, choose Play online and put in this code. Invite them to the game with Share first.' : 'Send friends the link, or have them put in this code.';
   $('lps').replaceChildren(...ps.map((p, i) => { const li = document.createElement('li'), c = document.createElement('i'), n = document.createElement('span'), s = document.createElement('small'); c.style.background = PAINTS[p.paint][1]; n.textContent = p.name + (p.me ? ' (you)' : ''); s.textContent = (i ? '' : 'Host, ') + SPECS[p.spec].name; li.append(c, n, s); return li; }));
   $('lset').hidden = $('lgo').hidden = $('lplan').hidden = !h; if (g) { if (document.activeElement !== $('lroute')) fillRaces('lroute', g.r); if (document.activeElement !== $('lwx')) $('lwx').value = g.w; }
-  if (!h && g) netSay(g.on ? 'A race is on. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : Plan.isCustom(g.r) ? `${routeOf(g.r).a} to ${routeOf(g.r).b}, ${routeOf(g.r).km} km` : routeOf(g.r).title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
+  $('ljoin').hidden = !lateOK(g); if (session.down) netSay('Reconnecting'); else if (!h && g) netSay(g.on ? lateOK(g) ? 'A race is on. Join now, behind the last car, or wait for the next one.' : 'A race is starting. You are in for the next one.' : `Next up: ${g.r === 'free' ? 'Free drive' : Plan.isCustom(g.r) ? `${routeOf(g.r).a} to ${routeOf(g.r).b}, ${routeOf(g.r).km} km` : routeOf(g.r).title}, ${WEATHER[g.w].n.toLowerCase()}. Waiting for the host to start.`); else if (h) netSay(ps.length < 2 ? 'Nobody else here yet.' : '');
 }
 function netTick() { // reacts to what the host says; safe to call at any time
   if (!session) return; if (session.lost) { const m = session.lost, was = mp; quitNet(); if (was) { clearRivals(); menu().then(() => { showNet(true); netSay(m); }); } else { showNet(true); netSay(m); } return; }
+  if (session.down && mode === 'drive' && mp) say('Reconnecting', 'keep driving', 1.2);
   const g = session.game, ps = session.players(), me = ps.find(p => p.me); lobby(); if (!g || !me) return;
   if (g.on && g.seq > lastSeq && ['menu', 'drive', 'pause'].includes(mode) && (g.r === 'free' || g.grid.includes(me.id))) { lastSeq = g.seq; startAt = performance.now(); start(g.r === 'free', g).catch(console.error); return; }
   if (mp?.up && me.ld !== mp.seq) session.send({ ld: mp.seq, f: null });
-  if (session.host && g.on && !g.go && g.seq === lastSeq && mp?.up && (ps.filter(p => g.grid.includes(p.id)).every(p => p.me || p.ld === g.seq) || performance.now() - startAt > 30000)) session.set({ go: true });
+  if (session.host && g.on && !g.go && g.seq === lastSeq && mp?.up && (ps.filter(p => g.grid.includes(p.id)).every(p => p.me || p.ld === g.seq) || performance.now() - startAt > 30000)) session.set({ go: true, at: Date.now() });
   if (mp && mp.up && !mp.went && !g.on && g.seq === mp.seq && mode === 'drive') { toLobby(); return; }
   if (mp && mp.up && !mp.went && g.go && g.seq === mp.seq) { mp.went = true; msgT = 0; $('msg').textContent = ''; }
   if (mp) { for (const r of [...rivals]) if (!ps.some(p => p.id === r.id)) { scene.remove(r.mesh.root); rivals.splice(rivals.indexOf(r), 1); } const now = performance.now();
@@ -422,7 +427,7 @@ function padScreens() { // main menu, online screens and the screen keyboard: mo
   const d = Nav.direction(pads), a = anyHit(0), b = anyHit(1), x = anyHit(2), go = anyHit(9), by = (anyHit(5) ? 1 : 0) - (anyHit(4) ? 1 : 0);
   if (Nav.typingOn()) { if (go || b) return Nav.closeKeys(); if (x) Nav.rub(); if (d) Nav.move($('osk'), d); if (a) Nav.current($('osk'))?.click(); return; }
   const plan = !$('plan').hidden, net = !plan && !$('net').hidden, root = $(plan ? 'plan' : net ? 'net' : 'menu'), first = plan ? $('ppick') : net ? (session ? $('lgo') : $(opt.nick ? 'mk' : 'nick')) : $('go'), at = Nav.current(root); if (!pads.length || !padUI) return;
-  if (!at) { Nav.focusOn(first.closest('[hidden]') ? $('lleave') : first); if (a) return; }
+  if (!at) { Nav.focusOn(!first.closest('[hidden]') ? first : $('ljoin').hidden ? $('lleave') : $('ljoin')); if (a) return; }
   if (plan && b) return $('px').click(); if (plan && go) return $('pok').disabled ? undefined : $('pok').click();
   if (b && net) { if (session) return $('lleave').focus(); return $('netx').click(); }
   if (by && plan) return planZoom(by > 0 ? .6 : 1.6);

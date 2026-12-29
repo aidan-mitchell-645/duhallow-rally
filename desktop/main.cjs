@@ -14,10 +14,10 @@ if (one) app.whenReady().then(async () => {
   w.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('game://')) { e.preventDefault(); if (url.startsWith('https://')) shell.openExternal(url); } });
   w.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && k.key === 'F11') w.setFullScreen(!w.isFullScreen()); });
-  const host = new Host({ fetch: (u, o) => net.fetch(u, o), game: root, server: path.join(__dirname, 'server/server.mjs'), dir: path.join(app.getPath('userData'), 'tunnel'), say: m => { if (!w.isDestroyed()) w.webContents.send('host:say', m); } }); let awake = null;
+  const host = new Host({ fetch: (u, o) => net.fetch(u, o), game: root, server: path.join(__dirname, 'server/server.mjs'), dir: path.join(app.getPath('userData'), 'tunnel'), log: path.join(app.getPath('userData'), 'host-log.txt'), say: m => { if (!w.isDestroyed()) w.webContents.send('host:say', m); } }); let awake = null;
   const sleepy = () => { if (awake !== null) powerSaveBlocker.stop(awake); awake = null; }, ours = e => e.senderFrame?.url.startsWith('game://');
   ipcMain.handle('host:start', async e => { if (!ours(e)) return { error: '' }; const r = await host.start(); if (r.port) { sleepy(); awake = powerSaveBlocker.start('prevent-app-suspension'); } return r; }); // the PC stays awake while friends are on it
-  ipcMain.handle('host:stop', e => { if (ours(e)) { sleepy(); host.stop(); } }); w.webContents.on('did-start-loading', () => { sleepy(); host.stop(); }); w.on('closed', () => host.stop()); app.on('will-quit', () => host.stop());
+  ipcMain.handle('host:stop', e => { if (ours(e)) { sleepy(); host.stop(); } }); w.webContents.on('did-start-loading', () => { sleepy(); host.stop(); }); w.on('closed', () => host.stop()); app.on('will-quit', () => host.quit());
   if (!await update(w).catch(e => { console.error('update:', e.message); return false; }) && !w.isDestroyed() && w.webContents.getURL() !== GAME) w.loadURL(GAME);
 });
 async function update(w) { // true once the installer has taken over
