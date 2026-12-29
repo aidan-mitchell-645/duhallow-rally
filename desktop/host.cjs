@@ -13,6 +13,7 @@ async function tool(fetch, dir, say, signal) { // path of the checked tunnel pro
 }
 // Cloudflare can hand out an address and only put it in the DNS many minutes later (github.com/cloudflare/cloudflared/issues/1835), so a link counts
 // only once public DNS has it and it answers. Public resolvers are asked first: asking this PC's own too early would make it remember "no such address".
+const FROM = ['https://cdn.jsdelivr.net/gh/aidan-mitchell-645/duhallow-rally@main/game/', 'https://raw.githubusercontent.com/aidan-mitchell-645/duhallow-rally/main/game/'];
 const DNS = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/resolve'];
 async function listed(fetch, url) { // its addresses: [] if public DNS doesn't have it, null if nobody could be asked
   const r = await Promise.all(DNS.map(d => fetch(`${d}?type=A&name=${new URL(url).hostname}`, { headers: { accept: 'application/dns-json' }, cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(async q => q.ok ? ((await q.json()).Answer || []).filter(x => x.type === 1).map(x => x.data) : null).catch(() => null)));
@@ -36,7 +37,7 @@ class Host {
   async start() { // resolves to { port } once the server is up; the link follows through say(): tool (download progress), up, lost (looking for a new one) or fail
     this.stop(); const me = this.run = { stop: new AbortController(), kids: [], srv: null, won: null }, gone = () => me.stop.signal.aborted;
     try {
-      try { const { serve, probe } = await import(pathToFileURL(this.server).toString()); me.probe = probe; me.srv = await serve({ root: this.game, port: 0, host: '127.0.0.1', max: 64 }); } catch (e) { console.error('host:', e.message); throw new Error('Could not start the game server on this PC. Reinstalling the game should fix it.'); }
+      try { const { serve, probe } = await import(pathToFileURL(this.server).toString()); me.probe = probe; me.srv = await serve({ root: this.game, port: 0, host: '127.0.0.1', max: 64, from: FROM }); } catch (e) { console.error('host:', e.message); throw new Error('Could not start the game server on this PC. Reinstalling the game should fix it.'); }
       if (gone()) throw new Error('stopped');
       this.links(me).catch(e => { if (gone()) return; for (const k of me.kids) k.stop(); console.error('host:', e.message); this.say({ s: 'fail', why: e.message }); }); return { port: me.srv.port };
     } catch (e) { const quiet = gone(); if (this.run === me) this.stop(); else this.end(me); return { error: quiet ? '' : e.message }; }

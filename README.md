@@ -11,7 +11,7 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `2b459f69c383353b91624fac01295d527047ce1de1f528eba68518c4454443a8`
+SHA-256: `8bcf08fa92110dfe9f008d6016980bb4c06541396ed1ccb5bcd8eeb8966539d7`
 
 ## Updates
 
@@ -23,6 +23,7 @@ Play solo, split screen with two to four players on one PC, or online with up to
 
 In the Windows game choose **Play online**, put in your name and choose **Host online**. The game shows a QR code and a link. Friends scan it or open it in any phone or computer browser, with nothing to install. Friends with the Windows game can paste the link there instead.
 
+- Friends' browsers get the map and other big files from the game's public repository, through the free jsDelivr download network or GitHub, so joining doesn't depend on the speed of the link.
 - Your PC runs the race, so keep the game open. The link is new each time and stops working when you stop hosting.
 - No accounts, router or firewall changes are needed, so anyone with the Windows game can host. The game asks two free services for a link, Cloudflare [quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) and [localhost.run](https://localhost.run), and uses the first one that works. Neither promises to be up all the time.
 - The QR code appears once the game has made a real race connection through the link. That usually takes seconds but can take minutes.
