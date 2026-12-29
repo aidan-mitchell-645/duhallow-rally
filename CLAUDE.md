@@ -45,7 +45,7 @@ Units are metres: x is east, z is south, y is up. Yaw 0 faces +z.
     node tools/tests/padtest.mjs menu                                # controller; also map, split, net
     node tools/tests/split.mjs 2                                     # split screen, 2 to 4 players
     node tools/tests/phone.mjs port                                  # touch; or land
-    node tools/tests/custom.mjs mouse                                # making your own race; also pad, phone, split, net
+    node tools/tests/custom.mjs mouse                                # making your own race; also pad, phone, split, net, free, freepad, freenet
     node tools/tests/drops.mjs cut                                   # connection breaks in a race; also freeze, gone, late
     node tools/tests/join.mjs public                                 # loading time through a slow hosting link; also slow, link, bad, before
     node tools/tests/ram.mjs                                         # placed objects are solid

@@ -11,7 +11,7 @@ A rally game on the real roads of Duhallow, Co. Cork, driven in a Fiat Multipla.
 
 This build has not been tested on a real Windows PC yet. To remove it, uninstall it from Windows Settings like any other app.
 
-SHA-256: `cc86ab02b3396886ef2b245d089b9a2d0ca33edce73990f0c1c331d2ba57875f`
+SHA-256: `98d17506bf0c9c80b208e7993695931bffb501dc6664ff6d064477d3314e2b07`
 
 ## Updates
 
@@ -28,7 +28,7 @@ Choose **Play online**, put in your name and choose **Make a new race**. The lob
 
 ## Your own race
 
-Choose **Your own race** at the top of the list, then pick a start and finish. Tap the map, or type a village, shop, pub or Eircode. The game finds the way by road and shows it before you race. It works alone, in split screen and online.
+Choose **Your own race** at the top of the list, then pick a start and finish. Tap the map, or type a village, shop, pub or Eircode. The game finds the way by road and shows it before you race. It works alone, in split screen and online. During a free drive, choose **Race from here** in the pause menu or on the map to race from wherever you are.
 
 Eircodes: the full list is licensed, so only the 145 that people have added to OpenStreetMap are built in. For any other, the game links to Google Maps: copy the location there (two numbers, such as 52.17, -8.90) and paste it in, or tap the spot on the map. The game remembers it on that device.
 
